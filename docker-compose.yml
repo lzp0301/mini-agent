@@ -1,0 +1,57 @@
+services:
+  mini-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mini-agent
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MINI_AGENT_CONFIG: /app/config.yaml
+    volumes:
+      - ./workspace:/workspace
+      - ./logs:/logs
+      - ./config.yaml:/app/config.yaml:ro
+      - ./prompts:/app/prompts:ro
+    # 容器级安全加固（与代码内文件/网络沙箱构成双层隔离）
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # 可选伴生搜索服务：默认不启动，需要本地自托管搜索时加 --profile searxng 启动
+  searxng:
+    image: searxng/searxng:latest
+    container_name: mini-agent-searxng
+    profiles:
+      - searxng
+    ports:
+      - "8080:8080"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    restart: unless-stopped

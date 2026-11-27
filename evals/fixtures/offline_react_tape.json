@@ -1,0 +1,70 @@
+{
+  "version": "1.0",
+  "provider": "offline-replay",
+  "description": "Deterministic multi-step ReAct tape: read sales.csv -> write report/summary.md -> final reply.",
+  "turns": [
+    {
+      "turn": 1,
+      "response": {
+        "content": "我先读取工作区中的 sales.csv 查看原始销售数据。",
+        "tool_calls": [
+          {
+            "id": "call_sales_1",
+            "name": "read_file",
+            "arguments": {
+              "path": "sales.csv"
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 110,
+          "completion_tokens": 28,
+          "total_tokens": 138,
+          "estimated_cost_usd": 0.0001
+        },
+        "finish_reason": "tool_calls",
+        "raw_model": "replay-golden-v1"
+      }
+    },
+    {
+      "turn": 2,
+      "response": {
+        "content": "数据汇总完成：Alpha 总额 270（Q1 120 + Q2 150），Beta 总额 80，合计 350。现在写入 report/summary.md。",
+        "tool_calls": [
+          {
+            "id": "call_sales_2",
+            "name": "write_file",
+            "arguments": {
+              "path": "report/summary.md",
+              "content": "# Sales Summary\n\n- Alpha: 270 (Q1: 120, Q2: 150)\n- Beta: 80 (Q1: 80)\n- **Total Revenue**: 350\n",
+              "mode": "overwrite"
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 185,
+          "completion_tokens": 64,
+          "total_tokens": 249,
+          "estimated_cost_usd": 0.0002
+        },
+        "finish_reason": "tool_calls",
+        "raw_model": "replay-golden-v1"
+      }
+    },
+    {
+      "turn": 3,
+      "response": {
+        "content": "已完成销售数据汇总：总销售额为 350（Alpha 270、Beta 80），详细报告已写入 report/summary.md。",
+        "tool_calls": [],
+        "usage": {
+          "prompt_tokens": 220,
+          "completion_tokens": 36,
+          "total_tokens": 256,
+          "estimated_cost_usd": 0.0002
+        },
+        "finish_reason": "stop",
+        "raw_model": "replay-golden-v1"
+      }
+    }
+  ]
+}

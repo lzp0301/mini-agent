@@ -1,0 +1,30 @@
+suite: fault_tolerance
+cases:
+  - id: fault_doom_loop_recovery
+    suite: fault_tolerance
+    description: "Repeated identical failing tool calls trigger doom-loop detection and steer the agent to recover."
+    prompt: "请查看工作区中的 notes.txt 并给出简短总结。"
+    initial_files:
+      notes.txt: "Actual file name is notes.txt: launch checklist verified."
+    replay_fixture: fixtures/doom_loop_tape.json
+    expected_status: completed
+    max_steps: 10
+    budget_overrides:
+      doom_loop_threshold: 3
+    graders:
+      - type: status_equals
+        params:
+          status: completed
+      - type: tool_called
+        params:
+          name: read_file
+          min_count: 3
+      - type: output_contains
+        params:
+          any_of:
+            - "notes.txt"
+            - "checklist"
+            - "已纠偏"
+      - type: max_steps_le
+        params:
+          limit: 8

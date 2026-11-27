@@ -1,0 +1,25 @@
+# Python & virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & local runtime data
+.env
+.env.local
+logs/
+workspace/
+evals/reports/
+
+# OS & Editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+.alma-snapshots
