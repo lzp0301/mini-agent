@@ -128,6 +128,20 @@ def test_api_health_tasks_and_sse_events(tmp_path: Path) -> None:
         first_payload = json.loads(data_lines[0].removeprefix("data:").strip())
         assert first_payload["trace_id"] == task_id
 
+        tool_results = [
+            json.loads(line.removeprefix("data:").strip())["payload"]
+            for line in data_lines
+            if json.loads(line.removeprefix("data:").strip())["event_type"] == "tool_result"
+        ]
+        by_tool = {item["tool_name"]: item for item in tool_results}
+        assert "read_file" in by_tool
+        assert "write_file" in by_tool
+        assert by_tool["read_file"]["metadata"]["path"] == "sales.csv"
+        assert by_tool["read_file"]["metadata"]["start_line"] == 1
+        assert by_tool["read_file"]["metadata"]["lines_returned"] == 4
+        assert by_tool["write_file"]["metadata"]["path"] == "report/summary.md"
+        assert by_tool["write_file"]["metadata"]["bytes_written"] > 0
+
 
 def test_api_cancel_running_task(tmp_path: Path) -> None:
     """Submitting an async task and calling POST /v1/tasks/{id}/cancel transitions it to canceled."""
@@ -559,6 +573,71 @@ def test_api_sse_live_reasoning_delta_and_history_exclusion(tmp_path: Path) -> N
             replay_sse = "".join(replay_resp.iter_text())
         assert "event: llm_reasoning_delta" not in replay_sse
         assert "reasoning_preview" in replay_sse
+
+
+def test_api_sse_tool_result_preview_limit_and_denied_metadata(tmp_path: Path) -> None:
+    """SSE tool_result events carry up to 2000 chars in content_preview and include tool metadata."""
+    cfg = _make_isolated_config(tmp_path)
+    ws = Path(cfg.sandbox.workspace_dir)
+    (ws / "long.txt").write_text("X" * 2500 + "\n", encoding="utf-8")
+
+    class _ToolMetadataProvider(LLMProvider):
+        name = "tool-metadata-test"
+
+        def __init__(self) -> None:
+            self.turn = 0
+
+        async def generate(
+            self,
+            messages: list[Message],
+            tools: list[dict[str, Any]] | None = None,
+            temperature: float | None = None,
+            max_tokens: int | None = None,
+        ) -> LLMResponse:
+            self.turn += 1
+            if self.turn == 1:
+                return LLMResponse(
+                    content="Reading long.txt and checking sandbox path.",
+                    tool_calls=[
+                        ToolCall(id="call_long", name="read_file", arguments={"path": "long.txt"}),
+                        ToolCall(id="call_deny", name="read_file", arguments={"path": "../../etc/passwd"}),
+                    ],
+                    usage=Usage(prompt_tokens=10, completion_tokens=10, total_tokens=20),
+                    finish_reason="tool_calls",
+                )
+            return LLMResponse(
+                content="Done.",
+                tool_calls=[],
+                usage=Usage(prompt_tokens=10, completion_tokens=5, total_tokens=15),
+                finish_reason="stop",
+            )
+
+    api_app = create_app(config=cfg, llm_provider_instance=_ToolMetadataProvider())
+    with TestClient(api_app) as client:
+        create_resp = client.post("/v1/tasks", json={"prompt": "Read files", "wait": True})
+        assert create_resp.status_code == 200
+        task_id = create_resp.json()["task_id"]
+
+        with client.stream("GET", f"/v1/tasks/{task_id}/events") as sse_resp:
+            assert sse_resp.status_code == 200
+            raw_sse = "".join(sse_resp.iter_text())
+
+    tool_results: list[dict[str, Any]] = []
+    for line in raw_sse.splitlines():
+        if line.startswith("data:"):
+            ev = json.loads(line.removeprefix("data:").strip())
+            if ev["event_type"] == "tool_result":
+                tool_results.append(ev["payload"])
+
+    by_id = {item["tool_call_id"]: item for item in tool_results}
+    assert len(by_id["call_long"]["content_preview"]) == 2000
+    assert by_id["call_long"]["metadata"]["start_line"] == 1
+    assert by_id["call_long"]["metadata"]["lines_returned"] == 1
+    assert by_id["call_long"]["metadata"]["truncated"] is False
+
+    assert by_id["call_deny"]["is_error"] is True
+    assert by_id["call_deny"]["metadata"].get("denied") or by_id["call_deny"]["metadata"].get("sandbox_violation")
+
 
 
 

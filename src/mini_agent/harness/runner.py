@@ -600,7 +600,8 @@ class HarnessRunner:
                             "is_error": tool_result.is_error,
                             "artifact_path": artifact_rel_path,
                             "latency_ms": tool_latency_ms,
-                            "content_preview": tool_result.content[:500],
+                            "metadata": dict(tool_result.metadata),
+                            "content_preview": tool_result.content[:2000],
                         },
                     )
 
