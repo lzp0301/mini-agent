@@ -8,6 +8,7 @@ from mini_agent.tools.builtin import (
     create_search_backend,
 )
 from mini_agent.tools.http_request import HTTPRequestArgs, HTTPRequestTool
+from mini_agent.tools.mcp import MCPToolAdapter, MCPToolProvider, build_mcp_providers
 from mini_agent.tools.read_file import ReadFileArgs, ReadFileTool
 from mini_agent.tools.registry import ToolRegistry
 from mini_agent.tools.web_search import (
@@ -26,6 +27,8 @@ __all__ = [
     "BuiltinToolProvider",
     "HTTPRequestArgs",
     "HTTPRequestTool",
+    "MCPToolAdapter",
+    "MCPToolProvider",
     "ReadFileArgs",
     "ReadFileTool",
     "SearchBackend",
@@ -42,5 +45,6 @@ __all__ = [
     "WriteFileTool",
     "abuild_default_registry",
     "build_default_registry",
+    "build_mcp_providers",
     "create_search_backend",
 ]

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 _ENV_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*?))?\}")
 _ENV_KEY_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -90,6 +90,72 @@ class PromptConfig(BaseModel):
     safety_path: str = "./prompts/system/safety.md"
 
 
+class MCPServerConfig(BaseModel):
+    """Configuration for a single MCP server connection (stdio or Streamable HTTP)."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    name: str
+    enabled: bool = True
+    transport: Literal["stdio", "streamable_http"] = "stdio"
+    command: str | None = None
+    args: list[str] = Field(default_factory=list)
+    env_passthrough: list[str] = Field(default_factory=list)
+    cwd: str | None = None
+    url: str | None = None
+    headers_env: dict[str, str] = Field(default_factory=dict)
+    allow_private_network: bool = False
+    timeout_seconds: float = Field(default=15.0, gt=0)
+    tool_name_prefix: bool = True
+    allowed_tools: list[str] = Field(default_factory=list)
+    denied_tools: list[str] = Field(default_factory=list)
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("MCP server name must be non-empty")
+        return cleaned
+
+    @field_validator("env_passthrough")
+    @classmethod
+    def _validate_env_passthrough(cls, values: list[str]) -> list[str]:
+        cleaned_list: list[str] = []
+        for idx, raw_key in enumerate(values):
+            key = raw_key.strip()
+            if not _ENV_KEY_PATTERN.match(key):
+                raise ValueError(
+                    f"env_passthrough[{idx}] must be a valid environment variable name "
+                    f"(matching ^[A-Za-z_][A-Za-z0-9_]*$)"
+                )
+            cleaned_list.append(key)
+        return cleaned_list
+
+    @field_validator("headers_env")
+    @classmethod
+    def _validate_headers_env(cls, mapping: dict[str, str]) -> dict[str, str]:
+        cleaned: dict[str, str] = {}
+        for header_name, raw_env_key in mapping.items():
+            clean_header = header_name.strip()
+            if not clean_header:
+                raise ValueError("headers_env header name must be non-empty")
+            env_key = raw_env_key.strip()
+            if not _ENV_KEY_PATTERN.match(env_key):
+                raise ValueError(
+                    f"headers_env['{clean_header}'] must be a valid environment variable name "
+                    f"(matching ^[A-Za-z_][A-Za-z0-9_]*$), not a literal value or '${{VAR}}' expression"
+                )
+            cleaned[clean_header] = env_key
+        return cleaned
+
+
+class MCPConfig(BaseModel):
+    """Declarative MCP client configuration."""
+
+    servers: list[MCPServerConfig] = Field(default_factory=list)
+
+
 class AppConfig(BaseModel):
     default_provider: str = "openai"
     providers: dict[str, ProviderConfig] = Field(
@@ -106,6 +172,7 @@ class AppConfig(BaseModel):
     context: ContextConfig = Field(default_factory=ContextConfig)
     audit: AuditConfig = Field(default_factory=AuditConfig)
     prompts: PromptConfig = Field(default_factory=PromptConfig)
+    mcp: MCPConfig = Field(default_factory=MCPConfig)
 
 
 def _expand_env_vars(value: Any) -> Any:
@@ -242,6 +309,8 @@ __all__ = [
     "AuditConfig",
     "BudgetConfig",
     "ContextConfig",
+    "MCPConfig",
+    "MCPServerConfig",
     "PromptConfig",
     "ProviderConfig",
     "SandboxConfig",

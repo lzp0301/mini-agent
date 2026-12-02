@@ -1,7 +1,7 @@
-default_provider: minimax
+default_provider: Magpie
 
 providers:
-  minimax:
+  Magpie:
     type: openai_compatible
     model: auto/deepseek-v4.1-flash
     base_url: http://127.0.0.1:3425/v1
@@ -98,3 +98,23 @@ audit:
 prompts:
   base_path: ./prompts/system/base.md
   safety_path: ./prompts/system/safety.md
+
+# Optional MCP (Model Context Protocol) tool servers
+mcp:
+  servers:
+    - name: tapd
+      enabled: true
+      transport: stdio
+      command: uvx
+      args: ["--python", "3.13", "mcp-server-tapd"]
+      env_passthrough:
+        - TAPD_ACCESS_TOKEN
+        - TAPD_API_USER
+        - TAPD_API_PASSWORD
+        - TAPD_API_BASE_URL
+        - TAPD_BASE_URL
+        - BOT_URL
+      timeout_seconds: 30.0
+      tool_name_prefix: true
+      allowed_tools: []
+      denied_tools: []

@@ -82,10 +82,14 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        await rt.aconnect_mcp()
         try:
             yield
         finally:
-            await task_manager.shutdown()
+            try:
+                await task_manager.shutdown()
+            finally:
+                await rt.aclose()
 
     app = FastAPI(
         title="mini-agent",

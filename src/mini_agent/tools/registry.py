@@ -13,21 +13,54 @@ class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, Tool] = {}
 
-    def register(self, tool: Tool) -> None:
-        """Register or replace a tool by its unique name."""
+    def register(self, tool: Tool, *, overwrite: bool = True) -> None:
+        """Register a tool by its unique name, optionally preventing silent overwrites."""
         if not tool.name or not tool.name.strip():
             raise ValueError("Tool name must be non-empty")
+        if not overwrite and tool.name in self._tools:
+            existing = self._tools[tool.name]
+            raise ValueError(
+                f"Tool '{tool.name}' is already registered "
+                f"(existing source='{existing.source}', new source='{tool.source}')"
+            )
         self._tools[tool.name] = tool
 
     def unregister(self, name: str) -> Tool | None:
         """Remove a tool by name if present."""
         return self._tools.pop(name, None)
 
-    async def register_provider(self, provider: ToolProvider) -> list[Tool]:
-        """Discover and register all tools exposed by a `ToolProvider` (e.g. MCP)."""
+    async def register_provider(
+        self,
+        provider: ToolProvider,
+        *,
+        overwrite: bool = False,
+    ) -> list[Tool]:
+        """Discover and register all tools exposed by a `ToolProvider` (e.g. MCP).
+
+        When ``overwrite=False`` (the default), validates all discovered tool names
+        atomically before mutating the registry so a colliding provider cannot
+        silently hijack built-in or previously registered tools.
+        """
         tools = await provider.list_tools()
+        seen_names: set[str] = set()
         for tool in tools:
-            self.register(tool)
+            if not tool.name or not tool.name.strip():
+                raise ValueError("Tool name must be non-empty")
+            if not overwrite:
+                if tool.name in self._tools:
+                    existing = self._tools[tool.name]
+                    raise ValueError(
+                        f"Tool '{tool.name}' from provider '{provider.source_name}' conflicts with "
+                        f"already-registered tool (existing source='{existing.source}')"
+                    )
+                if tool.name in seen_names:
+                    raise ValueError(
+                        f"Duplicate tool name '{tool.name}' returned by provider '{provider.source_name}'"
+                    )
+            seen_names.add(tool.name)
+
+        for tool in tools:
+            self.register(tool, overwrite=overwrite)
         return tools
 
     def get(self, name: str) -> Tool | None:

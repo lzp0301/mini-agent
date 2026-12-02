@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -19,8 +21,11 @@ from mini_agent.providers.factory import create_provider
 from mini_agent.sandbox.filesystem import FilesystemSandbox
 from mini_agent.sandbox.hook import SandboxHook
 from mini_agent.sandbox.network import NetworkSandbox
+from mini_agent.tools.base import Tool, ToolProvider
 from mini_agent.tools.builtin import build_default_registry
 from mini_agent.tools.registry import ToolRegistry
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -37,6 +42,10 @@ class AgentRuntime:
     hooks: HookPipeline
     prompt_assembler: PromptAssembler
     runner: HarnessRunner
+    mcp_providers: list[Any] = field(default_factory=list)
+    _mcp_connected: bool = field(default=False, repr=False)
+    _mcp_tool_names: set[str] = field(default_factory=set, repr=False)
+    _mcp_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
     def create_runner_for_provider(self, provider_name: str | None = None) -> HarnessRunner:
         """按需返回执行器：未切换 Provider 时复用默认 runner，否则按配置动态创建。"""
@@ -54,6 +63,102 @@ class AgentRuntime:
             prompt_assembler=self.prompt_assembler,
             provider_name=provider_name,
         )
+
+    async def aconnect_mcp(
+        self,
+        extra_providers: list[ToolProvider] | None = None,
+    ) -> list[Tool]:
+        """幂等且并发安全地挂载已启用的 MCP servers 及可选额外 ToolProvider。
+
+        若未启用任何 MCP server 且无 ``extra_providers``，零开销直接返回 ``[]``。
+        若挂载过程中任一 provider 失败或任务被取消（含 ``asyncio.CancelledError``），
+        会自动逆序关闭本轮已打开的 provider 并回滚已注册工具，防止子进程或网络连接泄漏。
+        """
+        async with self._mcp_lock:
+            configured_providers: list[ToolProvider] = []
+            if not self._mcp_connected:
+                mcp_cfg = getattr(self.config, "mcp", None)
+                has_enabled = bool(
+                    mcp_cfg and any(getattr(srv, "enabled", False) for srv in mcp_cfg.servers)
+                )
+                if has_enabled:
+                    from mini_agent.tools.mcp import build_mcp_providers
+
+                    configured_providers = list(
+                        build_mcp_providers(self.config, net_sandbox=self.net_sandbox)
+                    )
+
+            providers_to_register: list[ToolProvider] = [
+                *configured_providers,
+                *(extra_providers or []),
+            ]
+            if not providers_to_register:
+                self._mcp_connected = True
+                return []
+
+            existing_tools = {tool.name: tool for tool in self.tool_registry.list_tools()}
+            registered_tools: list[Tool] = []
+            registered_names: list[str] = []
+            opened_closables: list[Any] = []
+            try:
+                for provider in providers_to_register:
+                    closable = hasattr(provider, "aclose") and callable(provider.aclose)
+                    try:
+                        tools = await self.tool_registry.register_provider(
+                            provider,
+                            overwrite=False,
+                        )
+                    except BaseException:
+                        if closable:
+                            try:
+                                await provider.aclose()
+                            except Exception:
+                                logger.warning(
+                                    "回滚关闭 MCP provider %r 失败", provider, exc_info=True
+                                )
+                        raise
+                    registered_tools.extend(tools)
+                    registered_names.extend(tool.name for tool in tools)
+                    if closable:
+                        opened_closables.append(provider)
+            except BaseException:
+                for opened in reversed(opened_closables):
+                    try:
+                        await opened.aclose()
+                    except Exception:
+                        logger.warning(
+                            "回滚关闭已打开 MCP provider %r 失败", opened, exc_info=True
+                        )
+                for name in list(self.tool_registry.list_names()):
+                    if name not in existing_tools:
+                        self.tool_registry.unregister(name)
+                for name, prev_tool in existing_tools.items():
+                    if self.tool_registry.get(name) is not prev_tool:
+                        self.tool_registry.register(prev_tool)
+                raise
+
+            self.mcp_providers.extend(opened_closables)
+            self._mcp_tool_names.update(registered_names)
+            self._mcp_connected = True
+            return registered_tools
+
+    async def aclose(self) -> None:
+        """幂等关闭所有已挂载的 MCP Provider、注销已挂载 MCP 工具并复位连接状态。"""
+        async with self._mcp_lock:
+            providers = list(self.mcp_providers)
+            tool_names = list(self._mcp_tool_names)
+            self.mcp_providers.clear()
+            self._mcp_tool_names.clear()
+            self._mcp_connected = False
+            for name in tool_names:
+                self.tool_registry.unregister(name)
+            for provider in reversed(providers):
+                aclose_fn = getattr(provider, "aclose", None)
+                if callable(aclose_fn):
+                    try:
+                        await aclose_fn()
+                    except Exception:
+                        logger.warning("关闭 MCP provider %r 时发生异常", provider, exc_info=True)
 
 
 def _resolve_config_path(config_path: str | Path | None) -> Path:
@@ -147,4 +252,27 @@ def build_runtime(
     )
 
 
-__all__ = ["AgentRuntime", "build_runtime"]
+async def abuild_runtime(
+    config_path: str | Path = "config.yaml",
+    provider_override: str | None = None,
+    llm_provider_instance: LLMProvider | None = None,
+    record_path: str | Path | None = None,
+    replay_path: str | Path | None = None,
+    *,
+    config: AppConfig | None = None,
+    extra_providers: list[ToolProvider] | None = None,
+) -> AgentRuntime:
+    """异步构建 ``AgentRuntime``，并自动挂载已启用的 MCP servers 及可选 ``extra_providers``。"""
+    rt = build_runtime(
+        config_path=config_path,
+        provider_override=provider_override,
+        llm_provider_instance=llm_provider_instance,
+        record_path=record_path,
+        replay_path=replay_path,
+        config=config,
+    )
+    await rt.aconnect_mcp(extra_providers=extra_providers)
+    return rt
+
+
+__all__ = ["AgentRuntime", "abuild_runtime", "build_runtime"]

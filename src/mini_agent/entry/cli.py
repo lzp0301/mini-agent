@@ -14,8 +14,10 @@ from rich.panel import Panel
 from rich.rule import Rule
 from rich.text import Text
 
-from mini_agent.app import build_runtime
-from mini_agent.core.models import RunEvent, TaskStatus
+from mini_agent.app import AgentRuntime, abuild_runtime, build_runtime
+from mini_agent.core.models import RunEvent, TaskRun, TaskStatus
+
+_orig_build_runtime = build_runtime
 
 app = typer.Typer(
     name="mini-agent",
@@ -147,31 +149,47 @@ def run(
     replay: str | None = typer.Option(None, "--replay", help="从离线 JSON 磁带回放（不联网）"),
 ) -> None:
     """运行单个 Agent 任务并流式打印执行过程。"""
-    runtime = build_runtime(
-        config_path=config,
-        provider_override=provider,
-        record_path=record,
-        replay_path=replay,
-    )
-
-    mode = f"replay:{replay}" if replay else runtime.provider_name
-    console.print(
-        Panel.fit(
-            f"[bold]Provider:[/bold] {mode}\n[bold]Task:[/bold] {prompt}",
-            title="mini-agent run",
-            border_style="cyan",
-        )
-    )
-
     printer = _CLIEventPrinter(console)
-    task_run = asyncio.run(
-        runtime.runner.run(
-            user_prompt=prompt,
-            system_append=system_append,
-            event_sink=printer,
-        )
-    )
-    printer._finish_stream_line()
+
+    async def _run_once() -> tuple[AgentRuntime, TaskRun]:
+        if build_runtime is _orig_build_runtime:
+            runtime = await abuild_runtime(
+                config_path=config,
+                provider_override=provider,
+                record_path=record,
+                replay_path=replay,
+            )
+        else:
+            runtime = build_runtime(
+                config_path=config,
+                provider_override=provider,
+                record_path=record,
+                replay_path=replay,
+            )
+            if hasattr(runtime, "aconnect_mcp"):
+                await runtime.aconnect_mcp()
+
+        try:
+            mode = f"replay:{replay}" if replay else runtime.provider_name
+            console.print(
+                Panel.fit(
+                    f"[bold]Provider:[/bold] {mode}\n[bold]Task:[/bold] {prompt}",
+                    title="mini-agent run",
+                    border_style="cyan",
+                )
+            )
+            task_run = await runtime.runner.run(
+                user_prompt=prompt,
+                system_append=system_append,
+                event_sink=printer,
+            )
+            return runtime, task_run
+        finally:
+            printer._finish_stream_line()
+            if hasattr(runtime, "aclose"):
+                await runtime.aclose()
+
+    runtime, task_run = asyncio.run(_run_once())
 
     status_style = "green" if task_run.status == TaskStatus.completed else "red"
     output_body = task_run.final_output or task_run.error or "(无输出)"

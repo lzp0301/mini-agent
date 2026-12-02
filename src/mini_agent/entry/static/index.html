@@ -254,28 +254,40 @@
 
     .app-shell {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto 1fr;
+      width: 100%;
       height: 100dvh;
       overflow: hidden;
     }
 
-    /* Top bar (compact single row) */
+    /* Top bar (compact single row + expandable tool drawer) */
     .topbar {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      width: 100%;
+      min-width: 0;
       padding: 8px 16px;
-      background: var(--bg-surface);
-      border-bottom: 1px solid var(--border);
-      flex-wrap: wrap;
+      min-height: 44px;
     }
 
     .topbar-left, .topbar-right {
       display: flex;
       align-items: center;
       gap: 10px;
-      flex-wrap: wrap;
+      flex-shrink: 0;
     }
 
     .brand {
@@ -285,6 +297,7 @@
       font-weight: 700;
       font-size: 14.5px;
       letter-spacing: -0.01em;
+      white-space: nowrap;
     }
 
     .brand-mark {
@@ -310,6 +323,7 @@
       border: 1px solid var(--border);
       background: var(--bg-subtle);
       color: var(--text-secondary);
+      white-space: nowrap;
     }
 
     .health-dot {
@@ -333,6 +347,7 @@
       gap: 6px;
       font-size: 12px;
       color: var(--text-secondary);
+      white-space: nowrap;
     }
 
     .provider-select {
@@ -346,11 +361,96 @@
       max-width: 250px;
     }
 
+    .tool-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
     .tool-badges {
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-wrap: nowrap;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .tool-badges .badge {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .tool-badges .badge[hidden] {
+      display: none;
+    }
+
+    .tool-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .tool-toggle-btn[hidden] {
+      display: none;
+    }
+
+    .tool-toggle-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .tool-toggle-btn[aria-expanded="true"] {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .tool-drawer {
+      padding: 10px 16px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-canvas);
+      max-height: 28dvh;
+      overflow-y: auto;
+    }
+
+    .tool-drawer[hidden] {
+      display: none;
+    }
+
+    .tool-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .tool-drawer-summary {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .tool-drawer-list {
+      display: flex;
       flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
     }
 
     .badge {
@@ -1760,6 +1860,19 @@
 
     /* Mobile responsive single-column */
     @media (max-width: 900px) {
+      .topbar-row {
+        flex-wrap: wrap;
+        padding: 8px 12px;
+      }
+      .topbar-left {
+        flex-wrap: wrap;
+      }
+      .tool-bar {
+        flex: 1 1 100%;
+      }
+      .tool-drawer {
+        padding: 10px 12px 12px;
+      }
       .workspace {
         grid-template-columns: 1fr;
         grid-template-rows: 1fr auto;
@@ -1792,27 +1905,48 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <div class="topbar-left">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">MA</span>
-          <span>mini-agent</span>
+      <div class="topbar-row">
+        <div class="topbar-left">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">MA</span>
+            <span>mini-agent</span>
+          </div>
+          <div id="healthPill" class="health-pill" data-state="loading" title="服务健康状态">
+            <span class="health-dot" aria-hidden="true"></span>
+            <span id="healthText">检查中...</span>
+          </div>
+          <label class="provider-label">
+            <span>模型</span>
+            <select id="providerSelect" class="provider-select" aria-label="选择模型 Provider">
+              <option value="">加载中...</option>
+            </select>
+          </label>
         </div>
-        <div id="healthPill" class="health-pill" data-state="loading" title="服务健康状态">
-          <span class="health-dot" aria-hidden="true"></span>
-          <span id="healthText">检查中...</span>
+
+        <div id="toolBar" class="tool-bar" data-expanded="false">
+          <div id="toolBadges" class="tool-badges" aria-label="已启用工具列表"></div>
+          <button
+            id="toggleToolsBtn"
+            type="button"
+            class="tool-toggle-btn"
+            aria-expanded="false"
+            aria-controls="toolDrawer"
+            hidden
+          ></button>
         </div>
-        <label class="provider-label">
-          <span>模型</span>
-          <select id="providerSelect" class="provider-select" aria-label="选择模型 Provider">
-            <option value="">加载中...</option>
-          </select>
-        </label>
-        <div id="toolBadges" class="tool-badges" aria-label="已启用工具列表"></div>
+
+        <div class="topbar-right">
+          <button id="toggleInspectorBtn" type="button" class="btn btn-sm" aria-expanded="true">隐藏检视器</button>
+          <button id="clearChatBtn" type="button" class="btn btn-sm">清空对话</button>
+        </div>
       </div>
 
-      <div class="topbar-right">
-        <button id="toggleInspectorBtn" type="button" class="btn btn-sm" aria-expanded="true">隐藏检视器</button>
-        <button id="clearChatBtn" type="button" class="btn btn-sm">清空对话</button>
+      <div id="toolDrawer" class="tool-drawer scroller" role="region" aria-label="全部已启用工具" hidden>
+        <div class="tool-drawer-head">
+          <span id="toolDrawerSummary" class="tool-drawer-summary"></span>
+          <button id="closeToolDrawerBtn" type="button" class="tool-toggle-btn">收起 ▴</button>
+        </div>
+        <div id="toolDrawerList" class="tool-drawer-list"></div>
       </div>
     </header>
 
@@ -1951,13 +2085,21 @@
         turns: [],
         selectedTurnId: null,
         canceling: false,
+        tools: [],
+        toolsExpanded: false,
       };
 
       // DOM refs
       const healthPill = document.getElementById("healthPill");
       const healthText = document.getElementById("healthText");
       const providerSelect = document.getElementById("providerSelect");
+      const toolBar = document.getElementById("toolBar");
       const toolBadges = document.getElementById("toolBadges");
+      const toggleToolsBtn = document.getElementById("toggleToolsBtn");
+      const toolDrawer = document.getElementById("toolDrawer");
+      const toolDrawerSummary = document.getElementById("toolDrawerSummary");
+      const toolDrawerList = document.getElementById("toolDrawerList");
+      const closeToolDrawerBtn = document.getElementById("closeToolDrawerBtn");
       const toggleInspectorBtn = document.getElementById("toggleInspectorBtn");
       const clearChatBtn = document.getElementById("clearChatBtn");
       const workspaceLayout = document.getElementById("workspaceLayout");
@@ -2135,16 +2277,142 @@
               providerSelect.appendChild(opt);
             }
 
-            toolBadges.textContent = "";
             const tools = Array.isArray(meta.tools) ? meta.tools : [];
-            for (const name of tools) {
-              toolBadges.appendChild(el("span", "badge", name));
-            }
+            renderTools(tools);
           }
         } catch (_err) {
           healthPill.dataset.state = "err";
           healthText.textContent = "连接失败";
         }
+      }
+
+      // Single-row collapsible tool bar + expandable drawer
+      function buildToolSummary(tools) {
+        if (!tools.length) return "当前未启用工具";
+        const groups = new Map();
+        let builtinCount = 0;
+        for (const name of tools) {
+          const sepIdx = name.indexOf("__");
+          if (sepIdx > 0) {
+            const prefix = name.slice(0, sepIdx);
+            groups.set(prefix, (groups.get(prefix) || 0) + 1);
+          } else {
+            builtinCount += 1;
+          }
+        }
+        const parts = [];
+        if (builtinCount > 0) parts.push(`内置 ${builtinCount}`);
+        for (const [prefix, count] of groups.entries()) {
+          parts.push(`${prefix} ${count}`);
+        }
+        const detail = parts.length > 0 ? `（${parts.join(" · ")}）` : "";
+        return `共 ${tools.length} 个已启用工具${detail}`;
+      }
+
+      function updateToolToggleLabel(total, shownCount) {
+        const hiddenCount = Math.max(0, total - shownCount);
+        if (state.toolsExpanded) {
+          toggleToolsBtn.textContent = "收起 ▴";
+          toggleToolsBtn.setAttribute("aria-label", "收起已启用工具列表");
+        } else if (shownCount > 0) {
+          toggleToolsBtn.textContent = `+${hiddenCount} ▾`;
+          toggleToolsBtn.setAttribute(
+            "aria-label",
+            `展开全部 ${total} 个工具（已折叠 ${hiddenCount} 个）`
+          );
+        } else {
+          toggleToolsBtn.textContent = `工具 ${total} ▾`;
+          toggleToolsBtn.setAttribute("aria-label", `展开全部 ${total} 个工具`);
+        }
+      }
+
+      function setToolsExpanded(expanded, opts = {}) {
+        const next = Boolean(expanded);
+        state.toolsExpanded = next;
+        toolBar.dataset.expanded = String(next);
+        toolDrawer.hidden = !next;
+        toggleToolsBtn.setAttribute("aria-expanded", String(next));
+        layoutToolBar();
+        if (!next && opts.restoreFocus && !toggleToolsBtn.hidden) {
+          toggleToolsBtn.focus();
+        }
+      }
+
+      function layoutToolBar() {
+        const total = state.tools.length;
+        const badges = Array.from(toolBadges.children);
+        if (total === 0 || badges.length === 0) {
+          toggleToolsBtn.hidden = true;
+          if (state.toolsExpanded) {
+            state.toolsExpanded = false;
+            toolBar.dataset.expanded = "false";
+            toolDrawer.hidden = true;
+            toggleToolsBtn.setAttribute("aria-expanded", "false");
+          }
+          return;
+        }
+
+        const barWidth = toolBar.clientWidth;
+        if (barWidth <= 0) return;
+
+        // Reveal all badges temporarily to measure single-row widths without layout thrashing
+        for (const badge of badges) {
+          badge.hidden = false;
+        }
+        toggleToolsBtn.hidden = true;
+
+        const gap = 6;
+        const widths = badges.map((badge) => badge.offsetWidth);
+        const totalWidth = widths.reduce((sum, w, idx) => sum + w + (idx > 0 ? gap : 0), 0);
+
+        if (totalWidth <= barWidth) {
+          if (state.toolsExpanded) {
+            state.toolsExpanded = false;
+            toolBar.dataset.expanded = "false";
+            toolDrawer.hidden = true;
+            toggleToolsBtn.setAttribute("aria-expanded", "false");
+          }
+          return;
+        }
+
+        // Measure toggle button with actual worst-case label (largest hidden count vs collapse label)
+        toggleToolsBtn.hidden = false;
+        toggleToolsBtn.textContent = `工具 ${total} ▾`;
+        const collapsedBtnWidth = toggleToolsBtn.offsetWidth;
+        toggleToolsBtn.textContent = "收起 ▴";
+        const expandedBtnWidth = toggleToolsBtn.offsetWidth;
+        const btnWidth = Math.max(collapsedBtnWidth, expandedBtnWidth);
+        const availWidth = Math.max(0, barWidth - btnWidth - gap);
+
+        let used = 0;
+        let shownCount = 0;
+        for (let i = 0; i < widths.length; i += 1) {
+          const nextWidth = used + (i > 0 ? gap : 0) + widths[i];
+          if (nextWidth <= availWidth) {
+            used = nextWidth;
+            shownCount += 1;
+          } else {
+            break;
+          }
+        }
+
+        for (let i = 0; i < badges.length; i += 1) {
+          badges[i].hidden = i >= shownCount;
+        }
+
+        updateToolToggleLabel(total, shownCount);
+      }
+
+      function renderTools(tools) {
+        state.tools = tools;
+        toolBadges.textContent = "";
+        toolDrawerList.textContent = "";
+        for (const name of tools) {
+          toolBadges.appendChild(el("span", "badge", name));
+          toolDrawerList.appendChild(el("span", "badge", name));
+        }
+        toolDrawerSummary.textContent = buildToolSummary(tools);
+        layoutToolBar();
       }
 
       // Artifact preview modal
@@ -4318,6 +4586,35 @@
           if (!state.activeTaskId) startTask();
         }
       });
+
+      toggleToolsBtn.addEventListener("click", () => {
+        setToolsExpanded(!state.toolsExpanded);
+      });
+
+      closeToolDrawerBtn.addEventListener("click", () => {
+        setToolsExpanded(false, { restoreFocus: true });
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && state.toolsExpanded && !artifactDialog.open) {
+          setToolsExpanded(false, { restoreFocus: true });
+        }
+      });
+
+      let toolBarResizeRaf = 0;
+      function scheduleToolBarLayout() {
+        if (toolBarResizeRaf) cancelAnimationFrame(toolBarResizeRaf);
+        toolBarResizeRaf = requestAnimationFrame(() => {
+          toolBarResizeRaf = 0;
+          layoutToolBar();
+        });
+      }
+      if (typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(scheduleToolBarLayout);
+        ro.observe(toolBar);
+      } else {
+        window.addEventListener("resize", scheduleToolBarLayout);
+      }
 
       toggleInspectorBtn.addEventListener("click", () => {
         const collapsed = workspaceLayout.classList.toggle("inspector-collapsed");
