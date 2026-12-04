@@ -39,6 +39,26 @@ def _format_payload_preview(payload: dict[str, Any], limit: int = 240) -> str:
     return text
 
 
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+def _is_loopback_host(host: str) -> bool:
+    """判断 ``--host`` 是否只监听回环地址（本机之外不可达）。
+
+    An empty host is NOT loopback: uvicorn treats ``host=""`` as INADDR_ANY and
+    binds 0.0.0.0, so it must go through the same public-exposure gate.
+    """
+    normalized = (host or "").strip().lower()
+    if not normalized:
+        return False
+    if normalized in _LOOPBACK_HOSTS:
+        return True
+    if normalized.startswith("127."):
+        return True
+    # IPv6 loopback variants such as ``[::1]`` / ``::1%lo0``
+    return normalized.strip("[]").split("%")[0] == "::1"
+
+
 class _CLIEventPrinter:
     """有状态的终端事件打印器：支持 `llm_delta` 逐字打字机输出并与 `llm_turn` 衔接去重。"""
 
@@ -230,7 +250,7 @@ def run(
 @app.command()
 def serve(
     config: str = typer.Option("config.yaml", "--config", "-c", help="配置文件路径"),
-    host: str = typer.Option("0.0.0.0", "--host", help="监听主机地址"),
+    host: str = typer.Option("127.0.0.1", "--host", help="监听主机地址（默认仅本机回环）"),
     port: int = typer.Option(8000, "--port", help="监听端口"),
 ) -> None:
     """启动 FastAPI + Uvicorn HTTP 服务（含 SSE 流式推送）。"""
@@ -239,8 +259,31 @@ def serve(
     from mini_agent.entry.api import create_app
 
     fastapi_app = create_app(config_path=config)
+    security = fastapi_app.state.runtime.config.security
+    if not _is_loopback_host(host) and (not security.require_auth or not security.api_keys):
+        host_display = escape(host) if host else "(空字符串 — uvicorn 将绑定 0.0.0.0，即所有网卡)"
+        console.print(
+            Panel.fit(
+                f"[bold red]拒绝启动：[/bold red]--host {host_display} 会把服务暴露到本机之外，"
+                "但当前没有启用 API 鉴权。\n\n"
+                "请任选其一：\n"
+                "  1. 设置 [bold]MINI_AGENT_API_KEY[/bold] 环境变量"
+                "（生成方式：[dim]openssl rand -hex 32[/dim]）；\n"
+                "  2. 在 config.yaml 的 [bold]security.api_keys[/bold] 中显式列出允许的 key；\n"
+                "  3. 仅本机调试时改用 [bold]--host 127.0.0.1[/bold]。",
+                title="mini-agent serve",
+                border_style="red",
+            )
+        )
+        raise typer.Exit(code=1)
+
     console.print(f"[green]mini-agent API 启动中:[/green] http://{host}:{port}")
-    uvicorn.run(fastapi_app, host=host, port=port)
+    if security.require_auth and security.api_keys:
+        console.print("[dim]API 鉴权已启用（Authorization: Bearer / X-API-Key）[/dim]")
+    # SSE clients must pass ?token=<key> (EventSource cannot set headers), which
+    # would land in the access log verbatim. Disable access logging rather than
+    # leak a live credential into ./logs.
+    uvicorn.run(fastapi_app, host=host, port=port, access_log=False)
 
 
 @app.command("eval")

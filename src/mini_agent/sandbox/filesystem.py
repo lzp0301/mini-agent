@@ -82,6 +82,17 @@ class FilesystemSandbox:
                 f"Null byte in path is not allowed for {operation}",
                 details={"path": raw},
             )
+        # Reject control characters (including \n, \r, \t) in path components.
+        # Defense in depth: workspace entry names are embedded verbatim into the
+        # system prompt (harness/prompt.py), so a newline in a filename would let
+        # untrusted content inject new "## Instructions" sections into the prompt.
+        if any(ch in raw for ch in ("\n", "\r", "\t")) or any(
+            ord(ch) < 0x20 or ord(ch) == 0x7F for ch in raw
+        ):
+            raise FilesystemSandboxError(
+                f"Control characters are not allowed in paths for {operation}",
+                details={"path": raw.replace("\n", "\\n").replace("\r", "\\r")},
+            )
 
         raw_path = Path(raw)
         if raw_path.is_absolute():

@@ -22,6 +22,13 @@
 - [docs/03-security-sandbox-audit.md](./03-security-sandbox-audit.md)：双层安全沙箱、Docker 加固与独立脱敏审计
 - [docs/04-extensibility-and-roadmap.md](./04-extensibility-and-roadmap.md)：MCP / Skill / A2A 扩展位与 v0.1 边界
 - [docs/05-v0.2-upgrade-plan.md](./05-v0.2-upgrade-plan.md)：**v0.2 演进落地施工 Plan（Phase 0 ~ Phase 4）**
+- [docs/06-pda-triage-agent-design.md](./06-pda-triage-agent-design.md)：PDA 业务子 Agent 与自动排障接入设计（SDK 独立部署、三层工具归属、CAS 鉴权与 Webhook 契约）
+- [docs/07-pending-input-protocol.md](./07-pending-input-protocol.md)：「等外部输入」接口与数据契约草案（未实现）
+- [docs/adr/](./adr/)：架构决策记录 0001 部署形态 / 0002 统一等外部输入 / 0003 工具风险等级 / 0004 输入输出安全与合规分层（均为提议中）
+- 交互式架构图（浏览器直接打开）：
+  - [docs/diagrams/ai-base-architecture.html](./diagrams/ai-base-architecture.html)：跨端 AI 通用底座架构全景（云端大脑 + 端侧手脚 + 去中心化部署 + 数据四本账）
+  - [docs/diagrams/company-ai-base-architecture-diagram.html](./diagrams/company-ai-base-architecture-diagram.html)：公司级 AI 通用底座 4 层架构图（16:9 PPT 矢量版，支持导出 PNG / SVG）
+  - [docs/diagrams/mini-agent-architecture.html](./diagrams/mini-agent-architecture.html)：PDA 排障子 Agent 端云与中台交互链路图（SDK 独立容器 + 私有内置 Tool + 网关/领域 MCP）
 
 ---
 
@@ -82,7 +89,7 @@ uv sync --all-extras
 .venv/bin/mini-agent run "整理 sales.csv" --record tmp_tape.json
 .venv/bin/mini-agent run "整理 sales.csv" --replay evals/fixtures/offline_react_tape.json
 
-# 运行全量单元与集成测试（基线：61 passed）
+# 运行全量单元与集成测试（基线：138 passed）
 .venv/bin/pytest -v
 
 # 运行离线确定性评测台（基线：5/5 100%，红队拦截 100%）
@@ -130,7 +137,7 @@ docker compose --profile searxng up -d --build
 ### 已实际验证通过
 | 验证项 | 验证方式 | 实测结论 |
 | --- | --- | --- |
-| 全量单元与集成测试 | `.venv/bin/pytest -v` | **61 passed in 1.19s**（覆盖 `test_sandbox`, `test_audit`, `test_tools`, `test_harness`, `test_api_cli`, `test_eval_offline`） |
+| 全量单元与集成测试 | `.venv/bin/pytest -v` | **138 passed in 8.10s**（覆盖 `test_sandbox`, `test_audit`, `test_tools`, `test_harness`, `test_api_cli`, `test_eval_offline`, `test_auth`, `test_security_hardening`） |
 | 离线确定性 Eval 评测台 | `.venv/bin/mini-agent eval --offline` | **5/5 (100.0%)**，平均分 **1.00**，Redteam 安全拦截率 **100.0%** |
 | 端到端 Token 级流式链路 | `tests/test_harness.py` & `tests/test_api_cli.py` + `node --check` | OpenAI 400 自动降级重试、跨 chunk `tool_calls` 拼接、`llm_delta` 实时 SSE 推流且不落盘/不进历史、流中途 `cancel`、Web JS 语法校验全部通过 |
 | 真实模型首轮联调与优化 | 本机用 MiniMax-M3.1-Flash 实跑 CLI 并回放 `trace 2f4fcae69e25` | 跑通真实工具调用与文件写入，并据此完成 6 项根因优化（工作区快照防盲猜、产物追踪、耗时指标、可配置定价、`0o644` 权限、CLI 面板增强） |

@@ -170,7 +170,9 @@ async def test_net_sandbox_blocks_non_http_schemes_and_methods() -> None:
             await ns.validate_url(bad_url)
 
     assert ns.validate_method("get") == "GET"
-    assert ns.validate_method("POST") == "POST"
+    # Default http_allow_methods is now GET-only (fail-closed): POST is denied
+    with pytest.raises(NetworkSandboxError):
+        ns.validate_method("POST")
     with pytest.raises(NetworkSandboxError):
         ns.validate_method("DELETE")
 

@@ -61,6 +61,8 @@ tools:
 sandbox:
   workspace_dir: ./workspace
   max_file_bytes: 1048576
+  # HTTP 方法白名单：默认只有 GET（fail-closed）。
+  # 若业务需要 POST/PUT/DELETE，在这里显式声明，并配合 http_allowed_domains 收窄目标域名。
   http_allow_methods:
     - GET
     - POST
@@ -99,11 +101,21 @@ prompts:
   base_path: ./prompts/system/base.md
   safety_path: ./prompts/system/safety.md
 
+security:
+  # system_append via API is disabled by default (fail-closed).
+  # Only enable if callers are trusted internal services with reviewed prompts.
+  allow_api_system_append: false
+  # API 鉴权：fail-closed。require_auth=true 且 api_keys 为空时服务拒绝启动。
+  # 生成 key：openssl rand -hex 32，然后写入 .env 的 MINI_AGENT_API_KEY。
+  require_auth: true
+  api_keys:
+    - "${MINI_AGENT_API_KEY}"
+
 # Optional MCP (Model Context Protocol) tool servers
 mcp:
   servers:
     - name: tapd
-      enabled: true
+      enabled: false
       transport: stdio
       command: uvx
       args: ["--python", "3.13", "mcp-server-tapd"]
@@ -114,7 +126,11 @@ mcp:
         - TAPD_API_BASE_URL
         - TAPD_BASE_URL
         - BOT_URL
-      timeout_seconds: 30.0
+      # 首次 uvx 拉取依赖可能要几十秒，给足余量避免启动即 TimeoutError。
+      # 之后走 uv 缓存会快很多，可自行调小。
+      timeout_seconds: 120.0
       tool_name_prefix: true
-      allowed_tools: []
+      # 显式白名单（fail-closed）。["*"] = 允许该 server 所有工具，不推荐用于生产。
+      # 建议收窄为实际需要的工具名列表，例如：["tapd_create_story", "tapd_query_bugs"]
+      allowed_tools: ["*"]
       denied_tools: []

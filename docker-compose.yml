@@ -11,6 +11,8 @@ services:
         required: false
     environment:
       MINI_AGENT_CONFIG: /app/config.yaml
+      # API 鉴权 key（fail-closed）：未设置时容器会拒绝启动，请先写入 .env
+      MINI_AGENT_API_KEY: ${MINI_AGENT_API_KEY}
     volumes:
       - ./workspace:/workspace
       - ./logs:/logs

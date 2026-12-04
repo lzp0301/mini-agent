@@ -1866,6 +1866,75 @@
       word-break: break-word;
     }
 
+    /* Minimal API-key prompt: shown on first load when no key is stored */
+    dialog.auth-dialog {
+      width: min(420px, 92vw);
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    dialog.auth-dialog[open] {
+      display: block;
+    }
+
+    dialog.auth-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(2px);
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 18px 18px 16px;
+    }
+
+    .auth-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .auth-hint {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .auth-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    .auth-input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+    }
+
+    .auth-error {
+      margin: 0;
+      font-size: 12px;
+      color: var(--err-text);
+    }
+
+    .auth-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
     /* Mobile responsive single-column */
     @media (max-width: 900px) {
       .topbar-row {
@@ -2063,6 +2132,30 @@
     </div>
   </dialog>
 
+  <!-- API key prompt: session-scoped (sessionStorage), asked only when the API requires it -->
+  <dialog id="authDialog" class="auth-dialog" aria-labelledby="authTitle">
+    <form id="authForm" class="auth-form" method="dialog">
+      <h1 id="authTitle" class="auth-title">需要 API Key</h1>
+      <p class="auth-hint">
+        该服务已启用鉴权，请粘贴你的 API Key。Key 仅保存在当前标签页会话中（sessionStorage），
+        关闭浏览器即失效。
+      </p>
+      <input
+        id="authInput"
+        class="auth-input"
+        type="password"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="粘贴 API Key"
+        aria-describedby="authError"
+      >
+      <p id="authError" class="auth-error" hidden>Key 无效或已失效，请重新输入。</p>
+      <div class="auth-actions">
+        <button type="submit" class="btn btn-primary">确认</button>
+      </div>
+    </form>
+  </dialog>
+
   <script>
     (function () {
       "use strict";
@@ -2132,6 +2225,132 @@
       const artifactDialog = document.getElementById("artifactDialog");
       const artifactDialogTitle = document.getElementById("artifactDialogTitle");
       const artifactDialogContent = document.getElementById("artifactDialogContent");
+
+      const authDialog = document.getElementById("authDialog");
+      const authForm = document.getElementById("authForm");
+      const authInput = document.getElementById("authInput");
+      const authError = document.getElementById("authError");
+
+      // ---------------------------------------------------------------------
+      // API key handling
+      // The key lives in sessionStorage only (never localStorage): it dies with
+      // the tab/session. Every request carries it; a 401 clears it and re-prompts.
+      // ---------------------------------------------------------------------
+      const AUTH_STORAGE_KEY = "mini-agent-api-key";
+
+      function getApiKey() {
+        try {
+          return sessionStorage.getItem(AUTH_STORAGE_KEY) || "";
+        } catch (_err) {
+          return "";
+        }
+      }
+
+      function setApiKey(key) {
+        try {
+          if (key) {
+            sessionStorage.setItem(AUTH_STORAGE_KEY, key);
+          } else {
+            sessionStorage.removeItem(AUTH_STORAGE_KEY);
+          }
+        } catch (_err) {
+          // sessionStorage unavailable (private mode / disabled): key stays in memory only
+        }
+      }
+
+      // Merges the Authorization header into a fetch init object without mutating it.
+      function withAuth(init) {
+        const next = Object.assign({}, init || {});
+        const key = getApiKey();
+        if (key) {
+          next.headers = Object.assign({}, next.headers || {}, {
+            Authorization: `Bearer ${key}`,
+          });
+        }
+        return next;
+      }
+
+      function apiFetch(url, init) {
+        return fetch(url, withAuth(init));
+      }
+
+      let authPromptResolve = null;
+      let authPromptPromise = null;
+
+      function promptForApiKey(message) {
+        // Concurrent 401s must share one prompt instead of stacking dialogs.
+        if (authPromptPromise) return authPromptPromise;
+        authError.hidden = !message;
+        authError.textContent = message || "";
+        authInput.value = "";
+        if (typeof authDialog.showModal === "function") {
+          if (!authDialog.open) authDialog.showModal();
+        } else {
+          authDialog.setAttribute("open", "");
+        }
+        authInput.focus();
+        authPromptPromise = new Promise((resolve) => {
+          authPromptResolve = resolve;
+        });
+        return authPromptPromise;
+      }
+
+      function resolveAuthPrompt(key) {
+        const resolve = authPromptResolve;
+        authPromptResolve = null;
+        authPromptPromise = null;
+        if (authDialog.open && typeof authDialog.close === "function") {
+          authDialog.close();
+        } else {
+          authDialog.removeAttribute("open");
+        }
+        if (resolve) resolve(key);
+      }
+
+      authForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const key = authInput.value.trim();
+        if (!key) {
+          authError.hidden = false;
+          authError.textContent = "请输入 API Key。";
+          authInput.focus();
+          return;
+        }
+        setApiKey(key);
+        resolveAuthPrompt(key);
+      });
+
+      // Esc / light-dismiss must not leave callers hanging on a never-resolving promise.
+      authDialog.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        resolveAuthPrompt("");
+      });
+      authDialog.addEventListener("close", () => {
+        if (authPromptResolve) resolveAuthPrompt("");
+      });
+
+      // Clears the stored key and asks for a new one (used on any 401).
+      async function handleUnauthorized() {
+        setApiKey("");
+        return promptForApiKey("Key 无效或已失效，请重新输入。");
+      }
+
+      async function ensureApiKey() {
+        if (getApiKey()) return true;
+        const key = await promptForApiKey("");
+        return Boolean(key);
+      }
+
+      // fetch + Authorization, and on 401: drop the key, prompt, retry once.
+      // Returned 401 therefore means the operator gave no usable key.
+      async function apiFetchWithRetry(url, init) {
+        let resp = await apiFetch(url, init);
+        if (resp.status !== 401) return resp;
+        const key = await handleUnauthorized();
+        if (!key) return resp;
+        resp = await apiFetch(url, init);
+        return resp;
+      }
 
       // Light-dismiss fallback for browsers without native dialog closedby support (e.g. Safari)
       if (!("closedBy" in HTMLDialogElement.prototype)) {
@@ -2237,12 +2456,15 @@
         }
       }
 
-      // Load /health and /v1/meta
+      // Load /health and /v1/meta. /health is public; /v1/meta is authenticated,
+      // so the very first load doubles as the auth probe: a 401 opens the key
+      // prompt (see apiFetchWithRetry). When the server runs with
+      // require_auth: false the call simply succeeds and no prompt appears.
       async function bootstrapMetadata() {
         try {
           const [healthRes, metaRes] = await Promise.all([
             fetch("/health"),
-            fetch("/v1/meta"),
+            apiFetchWithRetry("/v1/meta"),
           ]);
 
           if (healthRes.ok) {
@@ -2254,7 +2476,11 @@
             healthText.textContent = "离线";
           }
 
-          if (metaRes.ok) {
+          if (metaRes.status === 401) {
+            healthPill.dataset.state = "err";
+            healthText.textContent = "未授权";
+            streamHint.textContent = "需要 API Key";
+          } else if (metaRes.ok) {
             const meta = await metaRes.json();
             providerSelect.textContent = "";
             const providers = Array.isArray(meta.providers) ? meta.providers : [];
@@ -2432,7 +2658,7 @@
         }
         try {
           const url = `/v1/workspace/files/${encodeWorkspacePath(filePath)}`;
-          const resp = await fetch(url);
+          const resp = await apiFetchWithRetry(url);
           if (!resp.ok) {
             let detail = `HTTP ${resp.status}`;
             try {
@@ -4340,7 +4566,7 @@
       async function finalizeTaskFromApi(turn) {
         if (!turn.taskId) return;
         try {
-          const resp = await fetch(`/v1/tasks/${encodeURIComponent(turn.taskId)}`);
+          const resp = await apiFetchWithRetry(`/v1/tasks/${encodeURIComponent(turn.taskId)}`);
           if (resp.ok) {
             const data = await resp.json();
             const shouldStick = isNearFeedBottom(SMART_SCROLL_THRESHOLD_PX);
@@ -4445,7 +4671,11 @@
         setRunningUI(true);
 
         try {
-          const submitResp = await fetch("/v1/tasks", {
+          // Ask for a key up front when none is stored, so a 401 does not burn the turn.
+          if (!(await ensureApiKey())) {
+            throw new Error("未提供 API Key，无法提交任务。");
+          }
+          const submitResp = await apiFetchWithRetry("/v1/tasks", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -4482,7 +4712,12 @@
           updateTurnHeader(turn);
           if (state.selectedTurnId === turn.id) renderInspector(turn);
 
-          const es = new EventSource(`/v1/tasks/${encodeURIComponent(taskData.task_id)}/events`);
+          // EventSource cannot send request headers, so the SSE endpoint alone
+          // accepts the key via ?token= (see require_api_key in api.py).
+          const sseToken = encodeURIComponent(getApiKey());
+          const es = new EventSource(
+            `/v1/tasks/${encodeURIComponent(taskData.task_id)}/events?token=${sseToken}`
+          );
           state.activeEventSource = es;
           let finished = false;
 
@@ -4569,7 +4804,7 @@
         }
         setRunningUI(true);
         try {
-          await fetch(`/v1/tasks/${encodeURIComponent(state.activeTaskId)}/cancel`, {
+          await apiFetchWithRetry(`/v1/tasks/${encodeURIComponent(state.activeTaskId)}/cancel`, {
             method: "POST",
           });
         } catch (_err) {

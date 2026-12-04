@@ -52,14 +52,47 @@ uv sync --all-extras
 # 2. 复制环境变量模板并填入你的 API Key
 cp .env.example .env
 # 编辑 .env，例如填入 OPENAI_API_KEY 或 ANTHROPIC_API_KEY
+# 同时生成一个 API 鉴权 Key（HTTP 服务 fail-closed，未配置会拒绝启动）：
+#   openssl rand -hex 32   -> 写入 .env 的 MINI_AGENT_API_KEY
 
 # 3. 命令行直接跑一个任务
 .venv/bin/mini-agent run "在工作区创建一个 hello.txt，写入当前问候语并读出来确认"
 
 # 4. 或启动 HTTP 服务（内置浏览器直连对话页 + SSE 实时流）
-.venv/bin/mini-agent serve --host 0.0.0.0 --port 8000
-# 启动后直接在浏览器打开 http://127.0.0.1:8000 即可与 Agent 实时对话、查看每步工具调用与产物预览
+.venv/bin/mini-agent serve --port 8000
+# 默认只监听 127.0.0.1；启动后直接在浏览器打开 http://127.0.0.1:8000
+# 即可与 Agent 实时对话、查看每步工具调用与产物预览（页面会提示粘贴 API Key）
 ```
+
+> **对外暴露的硬闸门**：`--host` 默认 `127.0.0.1`。若显式指定非回环地址（如 `0.0.0.0`），
+> 而 `security.require_auth=false` 或 `security.api_keys` 为空，`serve` 会拒绝启动。
+
+> **启动报错 `Refusing to start: ... no API key is configured`？**
+> 这是**预期行为**（fail-closed），不是 bug。服务在没有 API Key 时拒绝启动，避免裸奔。
+> 三条出路任选其一：
+>
+> ```bash
+> # 1. 生成一个 key 写进 .env（推荐）
+> echo "MINI_AGENT_API_KEY=$(openssl rand -hex 32)" >> .env
+>
+> # 2. 或者写进 config.yaml 的 security.api_keys
+> #    security:
+> #      api_keys: ["<你的 key>"]
+>
+> # 3. 或者仅本机调试时显式关掉鉴权
+> #    security:
+> #      require_auth: false
+> ```
+>
+> 改完直接重启 `serve`。浏览器打开 `http://127.0.0.1:8000` 时，页面会提示粘贴这个 key。
+
+> **首次启动卡住或 `TimeoutError`（MCP server 初始化超时）？**
+> `uvx` 第一次拉取 MCP server 依赖包可能要几十秒，超过默认的 30 秒超时。
+> 预热一下再启动即可：
+> ```bash
+> uvx --python 3.13 mcp-server-tapd --help   # 首次下载，之后走缓存
+> ```
+> 或者临时把 `config.yaml` 里该 server 的 `enabled` 设为 `false`。
 
 > 也可以先不填任何 API Key，直接用离线磁带体验：
 > ```bash
@@ -144,10 +177,23 @@ providers:
 - 支持下拉切换已配置的模型 Provider、附加 `system_append` 指令、实时流式查看 ReAct 思考/工具调用/沙箱判定/耗时，以及点击生成的产物文件直接只读预览；
 - 任务运行中可随时点击「停止/取消」中断执行。
 
+**API 鉴权**：除 `GET /`（静态页面外壳）与 `GET /health`（容器探针）外，所有接口
+（含 `/docs`、`/openapi.json`、`/redoc`）都必须携带 API Key：
+
+```bash
+# 方式一：Authorization: Bearer
+curl http://localhost:8000/v1/meta -H "Authorization: Bearer $MINI_AGENT_API_KEY"
+# 方式二：X-API-Key
+curl http://localhost:8000/v1/meta -H "X-API-Key: $MINI_AGENT_API_KEY"
+```
+
+未携带或携带错误 key 一律返回 `401 {"detail": "Unauthorized"}`（不回显收到的 key）。
+唯一例外是 SSE 端点支持 `?token=<key>` 查询参数（浏览器 `EventSource` 无法设置请求头）。
+
 同时提供以下 HTTP 接口（任务状态遵循 A2A 规范：`submitted -> working -> completed / failed / canceled`）：
 
-- `GET /`：内置浏览器直连对话页面。
-- `GET /health`：查看服务状态、默认 Provider、已启用工具列表。
+- `GET /`：内置浏览器直连对话页面（公开）。
+- `GET /health`：查看服务状态、默认 Provider、已启用工具列表（公开）。
 - `GET /v1/meta`：获取默认 Provider、可用模型摘要（不含任何密钥）与已启用工具列表。
 - `GET /v1/workspace/files/{file_path}`：经 `FilesystemSandbox` 校验后的只读产物文件预览（越界返回 403）。
 - `POST /v1/tasks`：提交任务（支持 `wait: true` 同步等待或默认异步返回 `task_id`）。
@@ -160,11 +206,13 @@ providers:
 ```bash
 # 异步提交任务
 curl -X POST http://localhost:8000/v1/tasks \
+  -H "Authorization: Bearer $MINI_AGENT_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"prompt": "在 workspace 里写一个 notes.md", "wait": false}'
 
-# 实时订阅 SSE 事件流
-curl -N http://localhost:8000/v1/tasks/<task_id>/events
+# 实时订阅 SSE 事件流（header 或 ?token= 均可）
+curl -N http://localhost:8000/v1/tasks/<task_id>/events \
+  -H "Authorization: Bearer $MINI_AGENT_API_KEY"
 ```
 
 > **A2A 预留扩展位**：`src/mini_agent/entry/a2a/__init__.py` 已定义 `AgentCard` 与 `build_agent_card()`，后续可直接挂载 `/.well-known/agent.json` 并将 JSON-RPC 请求适配到现有 `TaskManager`。

@@ -525,14 +525,21 @@ class MCPToolProvider(ToolProvider):
         allowed = set(self.server_config.allowed_tools)
         denied = set(self.server_config.denied_tools)
 
+        # Fail-closed: if allowed_tools is empty (and no wildcard), register nothing.
+        # Operators must list tools explicitly or use ["*"] to opt into all.
+        wildcard = "*" in allowed
+        effective_allow = allowed - {"*"}
+
         adapters: list[Tool] = []
         for mcp_tool in raw_tools:
             raw_name = str(getattr(mcp_tool, "name", "")).strip()
             if not raw_name:
                 continue
-            if allowed and raw_name not in allowed:
-                continue
+            # Deny list always wins
             if raw_name in denied:
+                continue
+            # If no wildcard, require explicit allowlist entry
+            if not wildcard and raw_name not in effective_allow:
                 continue
 
             description = str(getattr(mcp_tool, "description", None) or "")

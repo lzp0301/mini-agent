@@ -11,7 +11,13 @@ import yaml
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from mini_agent.config import AppConfig, AuditConfig, PromptConfig, SandboxConfig
+from mini_agent.config import (
+    AppConfig,
+    AuditConfig,
+    PromptConfig,
+    SandboxConfig,
+    SecurityConfig,
+)
 from mini_agent.core.models import LLMResponse, Message, ToolCall, Usage
 from mini_agent.entry.api import create_app
 from mini_agent.entry.cli import app as cli_app
@@ -36,6 +42,9 @@ def _make_isolated_config(tmp_path: Path) -> AppConfig:
             base_path="prompts/system/base.md",
             safety_path="prompts/system/safety.md",
         ),
+        # 单测关闭 API 鉴权（否则 create_app 会因 api_keys 为空而 fail-closed 拒绝启动）；
+        # 鉴权本身由 tests/test_auth.py 覆盖。
+        security=SecurityConfig(require_auth=False),
     )
 
 

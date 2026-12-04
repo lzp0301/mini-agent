@@ -27,6 +27,7 @@ from mini_agent.config import (
     MCPServerConfig,
     PromptConfig,
     SandboxConfig,
+    SecurityConfig,
 )
 from mini_agent.core.models import LLMResponse, Message, TaskStatus, ToolCall, Usage
 from mini_agent.entry.api import create_app
@@ -66,6 +67,8 @@ def _make_isolated_config(
         ),
         context=context if context is not None else ContextConfig(),
         mcp=MCPConfig(servers=mcp_servers or []),
+        # 单测关闭 API 鉴权；鉴权本身由 tests/test_auth.py 覆盖。
+        security=SecurityConfig(require_auth=False),
     )
 
 
@@ -260,6 +263,7 @@ async def test_stdio_mcp_discovery_prefix_filtering_and_env_isolation(
         await provider.aclose()  # idempotent
 
     # 2b. Unprefixed naming (tool_name_prefix=False) + denied_tools only
+    # allowed_tools=["*"] opts-in to all tools; denied_tools then subtracts.
     unprefixed_cfg = MCPServerConfig(
         name="plain",
         enabled=True,
@@ -268,6 +272,7 @@ async def test_stdio_mcp_discovery_prefix_filtering_and_env_isolation(
         args=[str(FAKE_MCP_SERVER_SCRIPT)],
         timeout_seconds=10.0,
         tool_name_prefix=False,
+        allowed_tools=["*"],
         denied_tools=["delete_item"],
     )
     unprefixed_provider = MCPToolProvider(unprefixed_cfg)
@@ -302,6 +307,7 @@ async def test_stdio_mcp_timeout_and_error_handling() -> None:
         command=sys.executable,
         args=[str(FAKE_MCP_SERVER_SCRIPT)],
         timeout_seconds=1.5,
+        allowed_tools=["*"],
     )
     provider = MCPToolProvider(srv_cfg)
     registry = ToolRegistry()
@@ -417,6 +423,7 @@ async def test_streamable_http_end_to_end_and_headers_env_injection(
                 },
                 allow_private_network=True,
                 timeout_seconds=10.0,
+                allowed_tools=["*"],
             ),
             net_sandbox=net_sandbox,
         )
@@ -462,6 +469,7 @@ async def test_harness_runner_mcp_audit_redaction_and_context_offload(tmp_path: 
                 command=sys.executable,
                 args=[str(FAKE_MCP_SERVER_SCRIPT)],
                 timeout_seconds=10.0,
+                allowed_tools=["*"],
                 denied_tools=["delete_item"],
             )
         ],
@@ -568,6 +576,7 @@ def test_fastapi_create_app_lifespan_mcp_mount_and_cleanup(tmp_path: Path) -> No
                 command=sys.executable,
                 args=[str(FAKE_MCP_SERVER_SCRIPT), "--pid-file", str(pid_file)],
                 timeout_seconds=10.0,
+                allowed_tools=["*"],
                 denied_tools=["delete_item"],
             )
         ],
@@ -783,6 +792,7 @@ async def test_runtime_aclose_unregisters_mcp_tools_and_cancel_rolls_back_provid
                 command=sys.executable,
                 args=[str(FAKE_MCP_SERVER_SCRIPT)],
                 timeout_seconds=10.0,
+                allowed_tools=["*"],
             )
         ],
     )

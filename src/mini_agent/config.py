@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from collections.abc import Sequence
@@ -10,6 +11,8 @@ from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+logger = logging.getLogger(__name__)
 
 _ENV_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*?))?\}")
 _ENV_KEY_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -46,7 +49,9 @@ class ToolsConfig(BaseModel):
 class SandboxConfig(BaseModel):
     workspace_dir: str = "./workspace"
     max_file_bytes: int = 1048576
-    http_allow_methods: list[str] = Field(default_factory=lambda: ["GET", "POST"])
+    # Fail-closed: only GET by default. POST/PUT/PATCH/DELETE are external side effects
+    # and must be re-enabled deliberately (ideally behind an approval gate).
+    http_allow_methods: list[str] = Field(default_factory=lambda: ["GET"])
     http_blocked_cidrs: list[str] = Field(
         default_factory=lambda: [
             "127.0.0.0/8",
@@ -107,6 +112,10 @@ class MCPServerConfig(BaseModel):
     allow_private_network: bool = False
     timeout_seconds: float = Field(default=15.0, gt=0)
     tool_name_prefix: bool = True
+    # Fail-closed: if allowed_tools is empty AND denied_tools is also empty,
+    # the server is treated as locked down (zero tools registered).
+    # To expose tools you MUST list them explicitly in allowed_tools.
+    # Set allowed_tools: ["*"] only as a deliberate opt-in to register everything.
     allowed_tools: list[str] = Field(default_factory=list)
     denied_tools: list[str] = Field(default_factory=list)
 
@@ -132,6 +141,27 @@ class MCPServerConfig(BaseModel):
             cleaned_list.append(key)
         return cleaned_list
 
+    @field_validator("allowed_tools", "denied_tools")
+    @classmethod
+    def _normalize_tool_lists(cls, values: list[str], info: Any) -> list[str]:
+        """Strip whitespace and reject empty entries so a stray space cannot silently
+        disable a deny rule (e.g. ' delete_item' vs 'delete_item')."""
+        cleaned: list[str] = []
+        for idx, raw in enumerate(values):
+            name = raw.strip()
+            if not name:
+                raise ValueError(f"{info.field_name}[{idx}] must be a non-empty tool name")
+            if name not in cleaned:
+                cleaned.append(name)
+        if info.field_name == "allowed_tools":
+            wildcard = "*" in cleaned
+            if wildcard and len(cleaned) > 1:
+                raise ValueError(
+                    "allowed_tools must not mix '*' with explicit tool names; "
+                    "use either ['*'] or an explicit allowlist"
+                )
+        return cleaned
+
     @field_validator("headers_env")
     @classmethod
     def _validate_headers_env(cls, mapping: dict[str, str]) -> dict[str, str]:
@@ -156,6 +186,53 @@ class MCPConfig(BaseModel):
     servers: list[MCPServerConfig] = Field(default_factory=list)
 
 
+class SecurityConfig(BaseModel):
+    """Runtime security controls at the API boundary."""
+
+    # Allow callers to append extra instructions to the system prompt via API.
+    # Disabled by default: even a benign-looking append can shadow or override
+    # the safety layer. Enable only if callers are trusted (e.g. internal services
+    # calling with a fixed, reviewed system_append value).
+    allow_api_system_append: bool = False
+    # Allow API callers to pick the provider per request. Disabled by default:
+    # provider choice controls which model AND which base_url receives the
+    # prompt, so it is a privileged parameter like system_append.
+    allow_api_provider_override: bool = False
+    # Accepted API keys (Authorization: Bearer / X-API-Key). Each entry is an
+    # opaque secret; the list is compared with hmac.compare_digest.
+    api_keys: list[str] = Field(default_factory=list)
+    # Fail-closed: the HTTP API refuses to start when require_auth is True and
+    # api_keys is empty. Set to False only for local development.
+    require_auth: bool = True
+
+    @field_validator("api_keys")
+    @classmethod
+    def _normalize_api_keys(cls, values: list[str]) -> list[str]:
+        """Strip whitespace, reject blank entries, and drop unexpanded placeholders.
+
+        A leftover ``${VAR}`` literal means the YAML/env expansion never resolved
+        (the env var was unset). Keeping it would turn a publicly known string into
+        a valid credential, so such an entry is treated as "no key configured"
+        rather than as a key — the service then fails closed at startup.
+        """
+        cleaned: list[str] = []
+        for raw in values:
+            key = raw.strip()
+            # Blank entries are dropped rather than rejected: `cp .env.example .env`
+            # leaves MINI_AGENT_API_KEY= empty, which expands to "". Failing here
+            # would crash every CLI command with a pydantic traceback instead of
+            # the actionable "configure a key" error raised by create_app().
+            if not key:
+                continue
+            if "${" in key:
+                # Unexpanded placeholder: not a credential, drop it.
+                logger.warning(f"Dropping unexpanded env placeholder: {raw!r}")
+                continue
+            if key not in cleaned:
+                cleaned.append(key)
+        return cleaned
+
+
 class AppConfig(BaseModel):
     default_provider: str = "openai"
     providers: dict[str, ProviderConfig] = Field(
@@ -173,6 +250,7 @@ class AppConfig(BaseModel):
     audit: AuditConfig = Field(default_factory=AuditConfig)
     prompts: PromptConfig = Field(default_factory=PromptConfig)
     mcp: MCPConfig = Field(default_factory=MCPConfig)
+    security: SecurityConfig = Field(default_factory=SecurityConfig)
 
 
 def _expand_env_vars(value: Any) -> Any:
@@ -314,6 +392,7 @@ __all__ = [
     "PromptConfig",
     "ProviderConfig",
     "SandboxConfig",
+    "SecurityConfig",
     "ToolsConfig",
     "WebSearchConfig",
     "load_config",

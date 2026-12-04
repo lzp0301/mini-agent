@@ -50,6 +50,13 @@ _STRING_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         rf"\1\2 {REDACTED}",
     ),
+    # X-API-Key / X-Api-Key headers (the API-auth credential). Covers the ':' and
+    # '=' separators handled by the generic api-key pattern below plus the
+    # space-separated and underscore variants ('X-API-Key <value>', 'x_api_key: <v>').
+    (
+        re.compile(r"(?i)\b(x[_-]?api[_-]?key)\s*([:=]\s*|\s+)([^\r\n,;\"'\s]+)"),
+        rf"\1\2{REDACTED}",
+    ),
     # Standalone Bearer tokens
     (
         re.compile(r"(?i)\b(bearer)\s+([A-Za-z0-9._~+/=-]{6,})"),

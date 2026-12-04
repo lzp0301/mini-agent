@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>企业级 AI 通用底座架构：云端大脑 + 端侧手脚</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #F8FAFC;
+      --content: #F1F5F9;
+      --card: #FFFFFF;
+      --card-border: #E2E8F0;
+      --border: #CBD5E1;
+      --foreground: #0F172A;
+      --muted-foreground: #64748B;
+      --code-foreground: #1E293B;
+      --primary: #0D9488;
+      --primary-foreground: #FFFFFF;
+      --secondary: #F1F5F9;
+      --secondary-foreground: #0F172A;
+      --success: #16A34A;
+      --warning: #D97706;
+      --error: #DC2626;
+      --chart-2: #0284C7;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0B1120;
+        --content: #111827;
+        --card: #1E293B;
+        --card-border: #334155;
+        --border: #475569;
+        --foreground: #F8FAFC;
+        --muted-foreground: #94A3B8;
+        --code-foreground: #E2E8F0;
+        --primary: #14B8A6;
+        --primary-foreground: #042F2E;
+        --secondary: #334155;
+        --secondary-foreground: #F8FAFC;
+        --success: #22C55E;
+        --warning: #F59E0B;
+        --error: #EF4444;
+        --chart-2: #38BDF8;
+      }
+    }
+    body {
+      font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    }
+    .tab-active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .tab-idle {
+      background: var(--card);
+      color: var(--muted-foreground);
+      border-color: var(--border);
+    }
+    .tab-idle:hover {
+      color: var(--foreground);
+      border-color: var(--primary);
+    }
+    .pill-ready {
+      background: color-mix(in srgb, var(--success) 14%, transparent);
+      color: var(--success);
+      border: 1px solid color-mix(in srgb, var(--success) 35%, transparent);
+    }
+    .pill-plan {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .pill-info {
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .pill-accent {
+      background: color-mix(in srgb, var(--chart-2) 14%, transparent);
+      color: var(--chart-2);
+      border: 1px solid color-mix(in srgb, var(--chart-2) 32%, transparent);
+    }
+    .layer-shell {
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .node-card {
+      background: var(--background);
+      border: 1px solid var(--card-border);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    }
+    .node-card:hover {
+      border-color: var(--primary);
+    }
+    .node-active {
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 24%, transparent);
+    }
+    .flow-arrow-v {
+      width: 2px;
+      background: repeating-linear-gradient(
+        180deg,
+        var(--primary) 0 5px,
+        transparent 5px 10px
+      );
+    }
+    .step-active {
+      background: color-mix(in srgb, var(--primary) 10%, var(--card));
+      border-color: var(--primary) !important;
+    }
+    .step-done {
+      border-color: color-mix(in srgb, var(--success) 45%, var(--border)) !important;
+    }
+    .code-box {
+      background: var(--content);
+      color: var(--code-foreground);
+      border: 1px solid var(--card-border);
+    }
+    .pill-danger {
+      background: color-mix(in srgb, var(--error) 14%, transparent);
+      color: var(--error);
+      border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
+    }
+    .card-danger {
+      border-color: var(--error) !important;
+      background: color-mix(in srgb, var(--error) 8%, var(--background)) !important;
+    }
+    .card-ok {
+      border-color: color-mix(in srgb, var(--success) 55%, var(--border)) !important;
+      background: color-mix(in srgb, var(--success) 6%, var(--background)) !important;
+    }
+    .card-warn {
+      border-color: var(--warning) !important;
+      background: color-mix(in srgb, var(--warning) 8%, var(--background)) !important;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="layer-shell rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="pill-info text-xs font-medium px-2.5 py-0.5 rounded-full">企业级 AI 通用底座调研</span>
+            <span class="pill-ready text-xs font-medium px-2.5 py-0.5 rounded-full">云端大脑 + 端侧手脚</span>
+            <span class="pill-accent text-xs font-medium px-2.5 py-0.5 rounded-full">管控集中 · 算力分散</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-[var(--foreground)]">
+            跨端 AI Agent 通用底座架构全景
+          </h1>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">
+            核心思路：<strong class="text-[var(--foreground)]">大脑留在云端</strong>（唯一真源、密钥风控与审计集中），
+            <strong class="text-[var(--foreground)]">交互统一用 HTML + 生成式 UI</strong>，
+            <strong class="text-[var(--foreground)]">底层能力按平台原生适配</strong>，并通过<strong class="text-[var(--foreground)]"> SDK / 标准镜像独立部署</strong>彻底消灭中心性能瓶颈。
+          </p>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
+          <span class="pill-ready px-2.5 py-1 rounded-md">● mini-agent 已有骨架</span>
+          <span class="pill-plan px-2.5 py-1 rounded-md">● 底座演进需补齐</span>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-2 overflow-x-auto pb-1 -mb-1">
+        <button data-tab="arch" class="tab-btn tab-active text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border whitespace-nowrap transition cursor-pointer">
+          1. 全景分层架构
+        </button>
+        <button data-tab="devices" class="tab-btn tab-idle text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border whitespace-nowrap transition cursor-pointer">
+          2. 多端适配 &amp; 生成式 UI 沙盘
+        </button>
+        <button data-tab="flow" class="tab-btn tab-idle text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border whitespace-nowrap transition cursor-pointer">
+          3. 端云协同调用时序演练
+        </button>
+        <button data-tab="scale" class="tab-btn tab-idle text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border whitespace-nowrap transition cursor-pointer">
+          4. 去中心化部署 &amp; 性能破局
+        </button>
+        <button data-tab="data" class="tab-btn tab-idle text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border whitespace-nowrap transition cursor-pointer">
+          5. 数据与知识层（四本账）
+        </button>
+      </nav>
+    </header>
+
+    <!-- ==================== TAB 1: FULL ARCHITECTURE ==================== -->
+    <section id="panel-arch" class="space-y-4">
+
+      <!-- Core 4-Principle Strip -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="layer-shell rounded-xl p-3.5 space-y-1">
+          <div class="text-xs font-semibold text-[var(--primary)]">01 · 大脑唯一真源</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            ReAct 推理、Prompt、预算熔断、审计日志全部留在云端运行时；网关与领域 MCP 层的规则改一处全生效，运行时代码修复由平台基础镜像批量重建下发（ADR-0001）。
+          </p>
+        </div>
+        <div class="layer-shell rounded-xl p-3.5 space-y-1">
+          <div class="text-xs font-semibold text-[var(--chart-2)]">02 · UI 统一用 HTML 承载</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            所有端统一内嵌 WebView / 浏览器渲染聊天流与<strong class="text-[var(--foreground)]">生成式 UI 卡片</strong>，告别各端重复画界面。
+          </p>
+        </div>
+        <div class="layer-shell rounded-xl p-3.5 space-y-1">
+          <div class="text-xs font-semibold text-[var(--success)]">03 · 手脚按设备原生适配</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            扫码头、蓝牙打印、本地文件、相机等底层硬件由各端原生实现，通过统一 JSBridge 向上暴露。
+          </p>
+        </div>
+        <div class="layer-shell rounded-xl p-3.5 space-y-1">
+          <div class="text-xs font-semibold text-[var(--warning)]">04 · 密钥与风控不出云</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            模型 API Key、企业系统凭证、SSRF 拦截和脱敏审计全部留在服务端，客户端零敏感密钥残留。
+          </p>
+        </div>
+      </div>
+
+      <!-- Layer 1: Multi-Terminal Layer (Hands & UI) -->
+      <div class="layer-shell rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold">第一层：多端薄壳层（端侧手脚 + 统一交互容器）</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">点击任意终端卡片，查看该端「统一 HTML 交互」与「原生工具手脚」的分工细节</p>
+          </div>
+          <span class="pill-accent text-xs px-2.5 py-1 rounded-md">同一套 HTML UI · 差异化底层工具</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="arch-device-grid">
+          <!-- Cards populated by JS -->
+        </div>
+
+        <!-- Selected Device Quick Detail -->
+        <div id="arch-device-detail" class="rounded-lg p-3.5 code-box text-xs space-y-2">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Protocol Bus Connector -->
+      <div class="flex flex-col items-center">
+        <div class="flow-arrow-v h-5"></div>
+        <div class="w-full layer-shell rounded-xl p-3.5 border-[var(--primary)]" style="border-width: 1.5px;">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="pill-info text-xs font-semibold px-2 py-0.5 rounded">核心枢纽</span>
+              <span class="text-sm font-semibold">第二层：统一端云协议总线（公司级唯一真源契约）</span>
+            </div>
+            <span class="text-xs text-[var(--muted-foreground)]">HTTPS / SSE / WebSocket · 携带用户 SSO Token</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+            <div class="node-card rounded-lg p-2.5 space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-semibold">A2A 任务流协议</span>
+                <span class="pill-plan px-1.5 py-0.5 rounded text-xs">待补</span>
+              </div>
+              <p class="text-[var(--muted-foreground)]">已有：自定义 REST /v1/tasks 提交/取消/SSE 事件流 + AgentCard 模型；待补：/.well-known 与 JSON-RPC 入口</p>
+            </div>
+            <div class="node-card rounded-lg p-2.5 space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-semibold">能力握手 &amp; 端侧工具桥</span>
+                <span class="pill-plan px-1.5 py-0.5 rounded text-xs">待补</span>
+              </div>
+              <p class="text-[var(--muted-foreground)]">每次创建任务时随请求声明 client_tools[]（本机能力清单）；云端暂停推理下发指令，端侧回传结果</p>
+            </div>
+            <div class="node-card rounded-lg p-2.5 space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-semibold">生成式 UI 渲染协议</span>
+                <span class="pill-plan px-1.5 py-0.5 rounded text-xs">待补</span>
+              </div>
+              <p class="text-[var(--muted-foreground)]">云端只输出白名单组件 Schema（不下发 HTML），端侧组件渲染；UI 点击只回传为用户输入，不能直接调 JSBridge</p>
+            </div>
+            <div class="node-card rounded-lg p-2.5 space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-semibold">人机确认中断/恢复</span>
+                <span class="pill-plan px-1.5 py-0.5 rounded text-xs">待补</span>
+              </div>
+              <p class="text-[var(--muted-foreground)]">写操作按风险等级挂起：本人可撤回的写（如提交草稿）端上确认；入库、删除、发单等动库存或跨人的写推 OA 审批（ADR-0003），确认后断点续跑</p>
+            </div>
+          </div>
+        </div>
+        <div class="flow-arrow-v h-5"></div>
+      </div>
+
+      <!-- Layer 3: Cloud Brain (mini-agent Evolution) -->
+      <div class="layer-shell rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold">第三层：Agent 运行时（平台基础镜像，各业务子 Agent 独立部署 — 由 mini-agent 演进）</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">业务 Agent 只需声明「Prompt + 业务工具 + UI 模板」，底座负责编排、安全、观测与评测</p>
+          </div>
+          <span class="pill-ready text-xs px-2.5 py-1 rounded-md">Python 生态主场 · 集中管控</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
+          <!-- Column A: Runtime Harness -->
+          <div class="node-card rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-sm">A. 推理编排引擎（Harness）</span>
+              <span class="pill-ready px-2 py-0.5 rounded">核心已有</span>
+            </div>
+            <ul class="space-y-1.5 text-[var(--muted-foreground)]">
+              <li class="flex items-start justify-between gap-2">
+                <span>• ReAct 多步循环与检查点轨迹</span>
+                <span class="pill-ready px-1.5 py-0.5 rounded shrink-0">已有</span>
+              </li>
+              <li class="flex items-start justify-between gap-2">
+                <span>• 上下文压缩 &amp; 大输出自动卸载</span>
+                <span class="pill-ready px-1.5 py-0.5 rounded shrink-0">已有</span>
+              </li>
+              <li class="flex items-start justify-between gap-2">
+                <span>• 四维预算熔断 &amp; 死循环纠偏</span>
+                <span class="pill-ready px-1.5 py-0.5 rounded shrink-0">已有</span>
+              </li>
+              <li class="flex items-start justify-between gap-2">
+                <span>• 持久化会话 &amp; 断点续跑（TaskStore：SQLite/PG）</span>
+                <span class="pill-plan px-1.5 py-0.5 rounded shrink-0">待补</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Column B: Security & Governance -->
+          <div class="node-card rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-sm">B. 安全风控 &amp; Hook 管线</span>
+              <span class="pill-ready px-2 py-0.5 rounded">核心已有</span>
+            </div>
+            <ul class="space-y-1.5 text-[var(--muted-foreground)]">
+              <li class="flex items-start justify-between gap-2">
+                <span>• 优先级 Hook 管线（安检/审计插拔）</span>
+                <span class="pill-ready px-1.5 py-0.5 rounded shrink-0">已有</span>
+              </li>
+              <li class="flex items-start justify-between gap-2">
+                <span>• 防 SSRF 网络沙箱 &amp; 文件隔离沙箱</span>
+                <span class="pill-ready px-1.5 py-0.5 rounded shrink-0">已有</span>
+              </li>
+              <li class="flex items-start justify-between gap-2">
+                <span>• 全链路脱敏审计日志（audit.jsonl）</span>
+                <span class="pill-ready px-1.5 py-0.5 rounded shrink-0">已有</span>
+              </li>
+              <li class="flex items-start justify-between gap-2">
+                <span>• 多租户隔离 &amp; 员工身份权限透传</span>
+                <span class="pill-plan px-1.5 py-0.5 rounded shrink-0">待补</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Column C: Providers, Tools & Eval -->
+          <div class="node-card rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-sm">C. 模型路由、工具与评测台</span>
+              <span class="pill-ready px-2 py-0.5 rounded">核心已有</span>
+            </div>
+            <ul class="space-y-1.5 text-[var(--muted-foreground)]">
+              <li class="flex items-start justify-between gap-2">
+                <span>• 多模型适配器（OpenAI 兼容 / Claude；网关在企业层）</span>
+                <span class="pill-ready px-1.5 py-0.5 rounded shrink-0">已有</span>
+              </li>
+              <li class="flex items-start justify-between gap-2">
+                <span>• 云端远程 MCP（Streamable HTTP）</span>
+                <span class="pill-ready px-1.5 py-0.5 rounded shrink-0">已有</span>
+              </li>
+              <li class="flex items-start justify-between gap-2">
+                <span>• 录制回放 &amp; 红队 Eval 评测台</span>
+                <span class="pill-ready px-1.5 py-0.5 rounded shrink-0">已有</span>
+              </li>
+              <li class="flex items-start justify-between gap-2">
+                <span>• 虚拟工具代理（路由到端侧工具）</span>
+                <span class="pill-plan px-1.5 py-0.5 rounded shrink-0">待补</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Layer 4: Enterprise Backend Systems -->
+        <div class="pt-2 border-t border-[var(--card-border)]">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)] mb-2">
+            第四层：企业内网能力与大模型基础设施（仅云端运行时直连，客户端不可见）
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <span class="node-card px-3 py-1.5 rounded-lg">模型合规网关（待建；后端 DeepSeek / Qwen / Claude）</span>
+            <span class="node-card px-3 py-1.5 rounded-lg">ERP / WMS 仓储库存 MCP</span>
+            <span class="node-card px-3 py-1.5 rounded-lg">TAPD / 研发协同 MCP</span>
+            <span class="node-card px-3 py-1.5 rounded-lg">企微消息 / 审批流 MCP</span>
+            <span class="node-card px-3 py-1.5 rounded-lg">RAG 企业知识库 &amp; 向量检索</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optional Edge Fallback Callout -->
+      <div class="layer-shell rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div class="space-y-1">
+          <div class="font-semibold text-[var(--foreground)]">
+            💡 未来 20% 离线/弱网特例怎么扩展？（不破坏当前架构）
+          </div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            如果以后某些离线仓库 PDA 或隐私桌面场景必须断网跑端侧小模型，只需按第二层的<strong class="text-[var(--foreground)]">同一套协议规范</strong>，用 <strong class="text-[var(--foreground)]">TypeScript</strong> 实现一个轻量化 Edge Runtime 替换云端通信即可，上层生成式 UI 组件与端侧工具桥按同一协议复用（复用程度待验证）。
+          </p>
+        </div>
+        <span class="pill-info px-3 py-1.5 rounded-lg shrink-0 font-medium">协议统一 · 端云同构留口</span>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: DEVICE & GENUI SANDBOX ==================== -->
+    <section id="panel-devices" class="hidden space-y-4">
+      <div class="layer-shell rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold">多端能力矩阵：统一 HTML 生成式 UI vs 平台专属底层工具</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">切换不同终端，观察云端如何识别设备能力、生成适配 UI，并调用平台原生手脚</p>
+          </div>
+          <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0" id="device-selector">
+            <!-- Buttons injected by JS -->
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Left: Architecture Split of Selected Device -->
+          <div class="lg:col-span-7 space-y-3">
+            <!-- Container & Bridge -->
+            <div class="node-card rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold" id="dev-title">-</span>
+                <span class="pill-info text-xs px-2.5 py-0.5 rounded-full" id="dev-runtime">-</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)] leading-relaxed" id="dev-desc">-</p>
+
+              <!-- Two-Layer Split Box -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div class="rounded-lg p-3 border border-[var(--border)] bg-[var(--card)] space-y-1.5">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-semibold text-[var(--chart-2)]">上层：统一交互层（HTML）</span>
+                    <span class="pill-accent px-1.5 py-0.5 rounded">跨端复用</span>
+                  </div>
+                  <p class="text-xs text-[var(--muted-foreground)] leading-relaxed" id="dev-ui-layer">-</p>
+                </div>
+                <div class="rounded-lg p-3 border border-[var(--border)] bg-[var(--card)] space-y-1.5">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-semibold text-[var(--success)]">下层：原生手脚（Bridge）</span>
+                    <span class="pill-ready px-1.5 py-0.5 rounded">按端适配</span>
+                  </div>
+                  <p class="text-xs text-[var(--muted-foreground)] leading-relaxed" id="dev-native-layer">-</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Handshake Payload -->
+            <div class="node-card rounded-xl p-4 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold">创建任务时：端侧随请求声明的能力清单（client_tools[]）</span>
+                <span class="text-[var(--muted-foreground)] font-mono">client_tools[]</span>
+              </div>
+              <pre id="dev-handshake" class="code-box rounded-lg p-3 text-xs font-mono overflow-x-auto leading-relaxed m-0"></pre>
+            </div>
+          </div>
+
+          <!-- Right: Live Generative UI Preview Mockup -->
+          <div class="lg:col-span-5">
+            <div class="node-card rounded-xl p-4 h-full flex flex-col justify-between space-y-3">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-[var(--primary)]">✨ 生成式 UI 渲染效果预览（同一套 HTML 渲染器）</span>
+                  <span class="pill-accent text-xs px-2 py-0.5 rounded" id="genui-badge">GenUI Card</span>
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)] bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-2.5">
+                  <span class="font-semibold text-[var(--foreground)]">员工指令：</span>
+                  <span id="genui-prompt">-</span>
+                </div>
+
+                <!-- Simulated Generated Widget -->
+                <div id="genui-card" class="rounded-xl border border-[var(--primary)] bg-[var(--card)] p-3.5 space-y-3">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+
+              <!-- Interactive Bridge Log -->
+              <div class="space-y-1.5 pt-2 border-t border-[var(--card-border)]">
+                <div class="text-xs font-semibold text-[var(--muted-foreground)]">点击上方卡片按钮，观察端侧桥接日志：</div>
+                <div id="bridge-log" class="code-box rounded-lg p-2.5 text-xs font-mono leading-relaxed">
+                  等待触发生成式 UI 交互...
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: EXECUTION SEQUENCE ==================== -->
+    <section id="panel-flow" class="hidden space-y-4">
+      <div class="layer-shell rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold">端云协同调用时序：云端大脑如何指挥端侧手脚 + 下发生成式 UI</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">选择一个业务场景，点击「下一步」或「自动演练」，直观理解异步挂起与回传机制</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="scenario-select" class="text-xs bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-3 py-2 outline-none">
+              <option value="pda">场景 A：PDA 扫码盘点 + 生成式 UI + 蓝牙打印</option>
+              <option value="electron">场景 B：Electron 整理本地报表 + 人工审批确认</option>
+            </select>
+            <button id="btn-prev" class="tab-idle text-xs font-medium px-3 py-2 rounded-lg border cursor-pointer">上一步</button>
+            <button id="btn-next" class="tab-active text-xs font-medium px-3 py-2 rounded-lg border cursor-pointer">下一步</button>
+            <button id="btn-play" class="tab-idle text-xs font-medium px-3 py-2 rounded-lg border cursor-pointer">自动演练</button>
+          </div>
+        </div>
+
+        <!-- 4 Swimlane Actor Headers -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          <div id="actor-ui" class="node-card rounded-lg p-3 text-center space-y-0.5">
+            <div class="font-semibold">① 端侧 HTML / GenUI</div>
+            <div class="text-[var(--muted-foreground)]">WebView 统一交互界面</div>
+          </div>
+          <div id="actor-bridge" class="node-card rounded-lg p-3 text-center space-y-0.5">
+            <div class="font-semibold">② 端侧原生桥（手脚）</div>
+            <div class="text-[var(--muted-foreground)]">平台硬件 / 本地文件适配器</div>
+          </div>
+          <div id="actor-brain" class="node-card rounded-lg p-3 text-center space-y-0.5">
+            <div class="font-semibold">③ 云端 AI 底座（大脑）</div>
+            <div class="text-[var(--muted-foreground)]">Harness + 沙箱 + 审计</div>
+          </div>
+          <div id="actor-erp" class="node-card rounded-lg p-3 text-center space-y-0.5">
+            <div class="font-semibold">④ 企业内网 &amp; 模型合规网关（待建）</div>
+            <div class="text-[var(--muted-foreground)]">LLM / ERP / TAPD MCP</div>
+          </div>
+        </div>
+
+        <!-- Active Step Detail Banner -->
+        <div id="flow-current-banner" class="rounded-xl p-4 border border-[var(--primary)] bg-[var(--background)] space-y-2">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Step Timeline List -->
+        <div id="flow-steps-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: DECENTRALIZED SCALING & PERFORMANCE ==================== -->
+    <section id="panel-scale" class="hidden space-y-4">
+
+      <!-- Part 1: Control Plane vs Data Plane & Blast Radius Simulator -->
+      <div class="layer-shell rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="pill-ready text-xs font-semibold px-2 py-0.5 rounded">核心解药</span>
+              <h2 class="text-sm sm:text-base font-semibold">不建“大一统中心服务”：底座 = SDK / 标准镜像 + 业务独立集群 + 轻控制面</h2>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              切换架构模式并点击“压测/故障演练”，直观对比<strong class="text-[var(--foreground)]">流量瓶颈</strong>与<strong class="text-[var(--foreground)]">爆炸半径</strong>差异
+            </p>
+          </div>
+
+          <!-- Mode Switch -->
+          <div class="flex items-center gap-2 shrink-0 overflow-x-auto pb-1 lg:pb-0">
+            <button data-scale-mode="decentralized" class="scale-mode-btn tab-active text-xs font-medium px-3 py-2 rounded-lg border whitespace-nowrap cursor-pointer transition">
+              推荐：SDK/镜像独立部署
+            </button>
+            <button data-scale-mode="monolith" class="scale-mode-btn tab-idle text-xs font-medium px-3 py-2 rounded-lg border whitespace-nowrap cursor-pointer transition">
+              反例：大一统中心服务
+            </button>
+          </div>
+        </div>
+
+        <!-- Simulation Control Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-[var(--background)] border border-[var(--card-border)] text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold text-[var(--muted-foreground)]">故障与压测演练：</span>
+            <button data-sim="normal" class="sim-btn tab-active px-2.5 py-1.5 rounded-lg border cursor-pointer transition">正常运行态</button>
+            <button data-sim="spike" class="sim-btn tab-idle px-2.5 py-1.5 rounded-lg border cursor-pointer transition">模拟：巡店大促流量 10x + 死循环</button>
+            <button data-sim="ctrl_down" class="sim-btn tab-idle px-2.5 py-1.5 rounded-lg border cursor-pointer transition">模拟：中心控制面宕机</button>
+          </div>
+          <span id="sim-verdict-badge" class="pill-ready px-2.5 py-1 rounded-md font-medium">状态健康</span>
+        </div>
+
+        <!-- Dynamic Topology View -->
+        <div id="scale-topology" class="space-y-3">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Explanation Callout -->
+        <div id="sim-explanation" class="code-box rounded-xl p-3.5 text-xs leading-relaxed">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Part 2: 3 Hardcore Performance Levers -->
+      <div class="layer-shell rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold">三大硬核性能破局手段（彻底封死单业务内部的性能天花板）</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">即使单个爆款业务并发暴涨，靠这 3 招也能按副本水平扩展、大文件不占推理进程（扩展上限待压测）</p>
+          </div>
+          <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0" id="lever-tabs">
+            <button data-lever="stateless" class="lever-btn tab-active text-xs font-medium px-3 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer">
+              手段 1：引擎无状态化
+            </button>
+            <button data-lever="oss" class="lever-btn tab-idle text-xs font-medium px-3 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer">
+              手段 2：大文件旁路直传
+            </button>
+            <button data-lever="edge_ui" class="lever-btn tab-idle text-xs font-medium px-3 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer">
+              手段 3：端侧轻交互闭环
+            </button>
+          </div>
+        </div>
+
+        <div id="lever-detail" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Part 3: Architecture Decision Matrix -->
+      <div class="layer-shell rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm sm:text-base font-semibold">调研汇报选型对比表（可直接贴进方案评审 PPT）</h2>
+          <span class="pill-info text-xs px-2.5 py-0.5 rounded-full">管控集中 · 算力分散 · 故障隔离</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs min-w-[600px]">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2.5 pr-3 font-semibold">部署模式</th>
+                <th class="py-2.5 px-3 font-semibold">性能与横向扩容</th>
+                <th class="py-2.5 px-3 font-semibold">故障爆炸半径</th>
+                <th class="py-2.5 px-3 font-semibold">统一安全与审计</th>
+                <th class="py-2.5 pl-3 font-semibold">调研结论</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--card-border)]">
+              <tr>
+                <td class="py-3 pr-3 font-semibold text-[var(--foreground)]">大一统中心服务</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">差（全公司流量与长连接挤单集群）</td>
+                <td class="py-3 px-3 text-[var(--error)] font-medium">极差（A 业务挂，全公司停摆）</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">好</td>
+                <td class="py-3 pl-3"><span class="pill-danger px-2 py-0.5 rounded font-medium">明确排除</span></td>
+              </tr>
+              <tr>
+                <td class="py-3 pr-3 font-semibold text-[var(--foreground)]">纯野生 SDK（无控制面）</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">好</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">好</td>
+                <td class="py-3 px-3 text-[var(--warning)] font-medium">差（审计收不齐、风控各自为政）</td>
+                <td class="py-3 pl-3"><span class="pill-plan px-2 py-0.5 rounded font-medium">不推荐</span></td>
+              </tr>
+              <tr class="bg-[var(--background)]">
+                <td class="py-3 pr-3 font-semibold text-[var(--primary)]">SDK / 标准镜像 + 独立集群 + 旁路轻控制面</td>
+                <td class="py-3 px-3 text-[var(--success)] font-medium">好（各业务按需独立扩容，上限待压测）</td>
+                <td class="py-3 px-3 text-[var(--success)] font-medium">好（物理隔离，互不影响）</td>
+                <td class="py-3 px-3 text-[var(--success)] font-medium">好（策略缓存 + 异步审计收口）</td>
+                <td class="py-3 pl-3"><span class="pill-ready px-2 py-0.5 rounded font-medium">强烈推荐</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 5: DATA & KNOWLEDGE LAYER ==================== -->
+    <section id="panel-data" class="hidden space-y-4">
+
+      <!-- Part 1: Clean 3-Tier Visual Topology (Straight Horizontal Alignment) -->
+      <div class="layer-shell rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="pill-info text-xs font-semibold px-2 py-0.5 rounded">数据架构闭环</span>
+              <h2 class="text-sm sm:text-base font-semibold">企业 AI 底座数据全景：4 本账各司其职，严守“唯一真源”红线</h2>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">
+              核心原则：Agent 不直接裸连业务数据库、不复制影子库，通过「受控 MCP + 知识库检索」分层取数与行动（业务本体、LLM Wiki 为远期）
+            </p>
+          </div>
+          <span class="pill-danger text-xs px-2.5 py-1 rounded-md font-medium">红线：禁止 Agent 直接裸连业务库写 SQL</span>
+        </div>
+
+        <!-- Tier 1: Agent Clusters + Runtime Memory -->
+        <div class="node-card rounded-xl p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-[var(--primary)]">上层：去中心化业务 Agent 集群（仓储 PDA / 巡店 Android / 研发 TAPD）</span>
+            <span class="pill-ready px-2 py-0.5 rounded">按业务集群独立隔离</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="rounded-lg p-3 bg-[var(--card)] border border-[var(--card-border)] space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">底座运行时（SDK / 标准镜像）</div>
+              <p class="text-[var(--muted-foreground)]">发起推理时，按需分别查询“业务 MCP、知识库”，不混为一谈；指标口径以数仓语义层为准。</p>
+            </div>
+            <div class="rounded-lg p-3 bg-[var(--card)] border border-[var(--primary)] space-y-1 cursor-pointer hover:opacity-95" data-quick-ledger="memory">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-[var(--primary)]">④ 底座运行时记忆与状态库</span>
+                <span class="pill-info px-1.5 py-0.5 rounded">底座自有</span>
+              </div>
+              <p class="text-[var(--muted-foreground)]">TaskStore 任务挂起态（SQLite/PG）/ 多轮会话历史 / 员工长期偏好 / 脱敏审计轨迹（audit.jsonl）</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Down Arrow Row -->
+        <div class="grid grid-cols-3 gap-3 text-center text-xs text-[var(--muted-foreground)]">
+          <div>↓ 查概念关系 / 找可用动作</div>
+          <div>↓ 查 SOP / 制度 / 历史复盘</div>
+          <div>↓ 查实时数据 / 发起业务写操作</div>
+        </div>
+
+        <!-- Tier 2: Semantic, Knowledge & Controlled Capability Layer -->
+        <div class="node-card rounded-xl p-3.5 border-[var(--primary)] space-y-2.5" style="border-width: 1.5px;">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-[var(--foreground)]">中间层：企业统一数据与知识服务层（全部带当前员工身份权限 ACL 过滤）</span>
+            <span class="pill-accent px-2 py-0.5 rounded">防幻觉 · 防越权 · 唯一入口</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <button data-quick-ledger="ontology" class="text-left rounded-lg p-3 bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] transition cursor-pointer space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-semibold text-[var(--chart-2)]">② 业务本体层（Ontology）</span>
+                <span class="pill-plan px-1.5 py-0.5 rounded">远期</span>
+              </div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">把散落数据抽象为统一业务对象（门店/SKU/工单）、关系血缘、统一指标口径与可执行动作。</p>
+            </button>
+
+            <button data-quick-ledger="wiki" class="text-left rounded-lg p-3 bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] transition cursor-pointer space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-semibold text-[var(--primary)]">③ 知识库 &amp; LLM Wiki</span>
+                <span class="pill-plan px-1.5 py-0.5 rounded">V1 源文档检索 · Wiki 远期</span>
+              </div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">V1：源文档检索 + 部门权限（ACL）+ 原文链接；远期：AI 提炼去重的结构化 Wiki 词条。</p>
+            </button>
+
+            <button data-quick-ledger="bizdb" class="text-left rounded-lg p-3 bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] transition cursor-pointer space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-semibold text-[var(--success)]">① 业务能力网关（MCP / API）</span>
+                <span class="pill-ready px-1.5 py-0.5 rounded">已有 MCP</span>
+              </div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">封装受控读写接口，透传员工 SSO 身份校验权限，把实时业务查询与写入隔在安全围栏内。</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- Down Arrow Row -->
+        <div class="grid grid-cols-3 gap-3 text-center text-xs text-[var(--muted-foreground)]">
+          <div>⇣ 语义映射（绝不复制业务库）</div>
+          <div>⇣ AI 定时提炼 + 人工审校</div>
+          <div>↓ 受控读写 / 只读视图查询</div>
+        </div>
+
+        <!-- Tier 3: Enterprise Source Systems -->
+        <div class="node-card rounded-xl p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-[var(--muted-foreground)]">底层：企业源数据底座（唯一真源 · Agent 严禁直连）</span>
+            <span class="pill-info px-2 py-0.5 rounded">原系统自管真相</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div class="rounded-lg p-3 bg-[var(--card)] border border-[var(--card-border)] space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">数仓 / BI 指标库</div>
+              <p class="text-[var(--muted-foreground)]">T+1 经营汇总、动销率、库存周转、历史销售统计（供语义层/本体映射读取）。</p>
+            </div>
+            <div class="rounded-lg p-3 bg-[var(--card)] border border-[var(--card-border)] space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">企业源文档库</div>
+              <p class="text-[var(--muted-foreground)]">企微文档、PDF 手册、陈列规范、历史客诉与工单复盘（LLM Wiki 的原始原料）。</p>
+            </div>
+            <div class="rounded-lg p-3 bg-[var(--card)] border border-[var(--card-border)] space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">核心业务数据库</div>
+              <p class="text-[var(--muted-foreground)]">ERP / WMS 仓储库存 / CRM 会员 / TAPD 研发系统（唯一交易真相，仅通过 API/MCP 访问）。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Part 2: Interactive 4-Ledger Deep Dive -->
+      <div class="layer-shell rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold">四本账深度拆解与落地样例（点击切换查看）</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">看清每一层到底存什么、防什么坑、以及第一阶段怎么低成本跑起来</p>
+          </div>
+          <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+            <button data-ledger="bizdb" class="ledger-btn tab-idle text-xs font-medium px-3 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer">1. 业务数据库</button>
+            <button data-ledger="ontology" class="ledger-btn tab-active text-xs font-medium px-3 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer">2. 业务本体 (Ontology)</button>
+            <button data-ledger="wiki" class="ledger-btn tab-idle text-xs font-medium px-3 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer">3. LLM Wiki 知识库</button>
+            <button data-ledger="memory" class="ledger-btn tab-idle text-xs font-medium px-3 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer">4. 运行时记忆与状态</button>
+          </div>
+        </div>
+
+        <div id="ledger-detail" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Part 3: 3 Golden Guardrails -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="layer-shell rounded-xl p-4 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-[var(--error)]">避坑铁律 01 · 不建“影子业务库”</span>
+            <span class="pill-danger px-2 py-0.5 rounded">唯一真源</span>
+          </div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            绝不在 AI 底座里全量同步复制 ERP/WMS 数据库。实时数据走业务 MCP/API，分析数据走数仓只读层，避免数据打架和同步灾难。
+          </p>
+        </div>
+        <div class="layer-shell rounded-xl p-4 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-[var(--warning)]">避坑铁律 02 · 本体先轻后重</span>
+            <span class="pill-plan px-2 py-0.5 rounded">奥姆剃刀</span>
+          </div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            别一上来就买重型图数据库建模半年！V1 用 YAML/JSON 语义定义管住核心 15 个业务对象和口径，等跨 4~5 个系统多跳推理成刚需再上专业图谱。
+          </p>
+        </div>
+        <div class="layer-shell rounded-xl p-4 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-[var(--primary)]">避坑铁律 03 · 知识必带 ACL 与溯源</span>
+            <span class="pill-info px-2 py-0.5 rounded">安全合规</span>
+          </div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            LLM Wiki 和 RAG 检索必须按当前员工部门/角色过滤（ACL），且每条词条强制挂原文链接与生效日期，杜绝越权泄密和旧制度误导。
+          </p>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <script>
+    // ==================== DATA ====================
+    const DEVICES = {
+      pda: {
+        id: "pda",
+        name: "PDA 工业手持终端",
+        short: "PDA 终端",
+        runtime: "Android WebView + 厂商硬件 SDK",
+        summary: "门店/仓库高频作业设备，交互用统一 HTML 卡片，底层通过 JSBridge 驱动物理激光扫码头、RFID 与便携蓝牙打印机。",
+        uiLayer: "全屏大按钮、高对比度 HTML 卡片，由云端按当前作业环节动态生成（收货、盘点、调拨无需发新包）。",
+        nativeLayer: "监听物理扫码键广播（BroadcastReceiver）、调用蓝牙 ESC/POS 打印机、离线缓存补传。",
+        handshake: {
+          device_type: "android_pda",
+          ui_capabilities: ["html_genui_v1", "touch_large_card"],
+          client_tools: [
+            { name: "pda.scan_barcode", desc: "触发激光扫码头读取条码/SKU" },
+            { name: "pda.print_label", desc: "通过蓝牙打印机输出货品标签" },
+            { name: "pda.beep_vibrate", desc: "扫码成功/异常时声光震动提醒" }
+          ]
+        },
+        prompt: "帮我盘点 A3 货架这箱货，有差异直接打差异标签。",
+        genuiBadge: "PDA 盘点确认卡片",
+        genuiTitle: "📦 A3-02 货位盘点差异确认",
+        genuiFields: [
+          { label: "激光扫码 SKU", value: "SKU-2026-8841（夏季T恤 L码）" },
+          { label: "WMS 账面库存", value: "24 件" },
+          { label: "实盘扫码数量", value: "22 件（盘亏 -2）" }
+        ],
+        genuiActions: [
+          { label: "① 数量无误，提交审批", style: "primary", log: "[GenUI -> Cloud] 点击仅作为用户输入回传 -> 云端把盘亏草稿单推 OA 审批并挂起（write_high，审批通过后 WMS MCP 校验凭证再过账）" },
+          { label: "② 请求打印差异标签", style: "secondary", log: "[GenUI -> Cloud] 点击仅作为用户输入回传 -> 云端下发 input_required { call_id: 'c_02', kind: 'client', tool: 'pda.print_label' } -> PDA 打印后 POST /inputs 回传并审计" }
+        ]
+      },
+      electron: {
+        id: "electron",
+        name: "Electron 桌面端",
+        short: "Electron 桌面",
+        runtime: "Chromium + Node IPC Preload Bridge",
+        summary: "办公电脑工作台，适合高频处理本地文档、Excel、代码与本地自动化，通过 Electron IPC 暴露受控本地工具。",
+        uiLayer: "复用同一套 HTML 工作台与生成式 UI（可渲染图表、表格对比、Diff 预览与一键导出）。",
+        nativeLayer: "基于授权目录的文件读写（用户手动选定文件夹）、剪贴板读写、调用系统文件管理器/本地插件。",
+        handshake: {
+          device_type: "electron_desktop",
+          ui_capabilities: ["html_genui_v1", "wide_table", "chart_svg"],
+          client_tools: [
+            { name: "fs.pick_and_read", desc: "读取用户授权目录内的 Excel/CSV/文档" },
+            { name: "fs.write_authorized", desc: "将汇总结果写入用户授权目录" },
+            { name: "desktop.open_path", desc: "在 Finder / 资源管理器中定位文件" }
+          ]
+        },
+        prompt: "把桌面上 3 月门店销售 Excel 汇总一下，对比 TAPD 里的促销活动，生成一份结论表。",
+        genuiBadge: "桌面报表对比卡片",
+        genuiTitle: "📊 3月门店销售 × 促销活动归因简报",
+        genuiFields: [
+          { label: "本地源文件", value: "~/Desktop/sales_202603.xlsx（已脱敏读取）" },
+          { label: "云端关联数据", value: "TAPD 促销活动 #ACT-118（满300减50）" },
+          { label: "核心结论", value: "华东区核销率 38.4%，环比提升 +12.1%" }
+        ],
+        genuiActions: [
+          { label: "① 写入本地汇总 Excel", style: "primary", log: "[Cloud -> Electron IPC] 触发人工确认通过 -> 调用 fs.write_authorized('3月复盘汇总.xlsx') -> 写入成功" },
+          { label: "② 在文件夹中打开", style: "secondary", log: "[GenUI -> Electron IPC] 调用 desktop.open_path('~/Desktop/3月复盘汇总.xlsx') -> 已唤起系统访达" }
+        ]
+      },
+      android: {
+        id: "android",
+        name: "Android 移动 App",
+        short: "Android 手机",
+        runtime: "Android WebView + Kotlin JSBridge",
+        summary: "店长、巡店员随身助手，用 WebView 渲染云端下发的动态业务界面，底层桥接相机拍照、GPS 定位、语音与相册。",
+        uiLayer: "自适应手机竖屏的 HTML 生成式卡片，巡店表单、陈列打分卡、异常上报页全部由 Agent 按需生成。",
+        nativeLayer: "Kotlin 封装相机拍照压缩上传、获取门店 GPS 围栏、语音转文字与系统通知提醒。",
+        handshake: {
+          device_type: "android_mobile",
+          ui_capabilities: ["html_genui_v1", "mobile_sheet"],
+          client_tools: [
+            { name: "mobile.take_photo", desc: "调用相机拍摄陈列/货架照片并上传" },
+            { name: "mobile.get_location", desc: "获取当前门店 GPS 定位校验打卡" },
+            { name: "mobile.pick_contact", desc: "调起通讯录选择抄送人" }
+          ]
+        },
+        prompt: "我要做今日巡店，帮我检查主推款陈列是否达标，有问题直接建工单。",
+        genuiBadge: "巡店生成式卡片",
+        genuiTitle: "🏪 巡店陈列智能核验单（万象城店）",
+        genuiFields: [
+          { label: "定位核验", value: "已通过 mobile.get_location 确认在店" },
+          { label: "视觉识别结果", value: "主推款缺 M 码展示，价签摆放歪斜" },
+          { label: "建议动作", value: "自动创建整改工单并通知值班店长" }
+        ],
+        genuiActions: [
+          { label: "① 重拍陈列照片", style: "secondary", log: "[GenUI -> Kotlin Bridge] 调用 mobile.take_photo() -> 拍摄完成，图像上传云端视觉模型复检" },
+          { label: "② 一键下发整改单", style: "primary", log: "[GenUI -> Cloud] 回传确认指令 -> 云端调用企微 MCP + 工单系统派发给店长" }
+        ]
+      },
+      web: {
+        id: "web",
+        name: "Web 浏览器端",
+        short: "Web 浏览器",
+        runtime: "标准浏览器 / 企业后台嵌入面板",
+        summary: "零安装、点开即用。可作为独立对话工作台，也可作为侧边栏嵌入公司现有管理系统，协助填表、筛选与数据分析。",
+        uiLayer: "原生浏览器直接运行 HTML + 生成式 UI 组件（交互图表、筛选表格、可编辑表单草稿）。",
+        nativeLayer: "受浏览器安全模型约束，仅暴露无害浏览器能力：读取当前页面上下文、自动回填表单、触发文件下载。",
+        handshake: {
+          device_type: "web_browser",
+          ui_capabilities: ["html_genui_v1", "wide_table", "inline_form"],
+          client_tools: [
+            { name: "web.read_page_context", desc: "读取当前业务后台页面选中数据" },
+            { name: "web.fill_form_draft", desc: "将生成结果回填到页面表单（不自动提交）" },
+            { name: "web.download_file", desc: "触发浏览器下载生成的 CSV/PDF" }
+          ]
+        },
+        prompt: "根据我当前打开的商品详情页，自动生成一份陈列配置草稿填进表单里。",
+        genuiBadge: "后台助手生成式卡片",
+        genuiTitle: "🧩 商品陈列配置草稿（待回填）",
+        genuiFields: [
+          { label: "读取页面上下文", value: "商品 ID #88291 · 秋季风衣 · A类重点款" },
+          { label: "推荐陈列分区", value: "中岛主推区 · 挂装 + 模特展示" },
+          { label: "安全策略", value: "仅填充草稿，最终保存需人工点击确认" }
+        ],
+        genuiActions: [
+          { label: "① 一键回填当前表单", style: "primary", log: "[GenUI -> Web Bridge] 调用 web.fill_form_draft({...}) -> 宿主后台表单 6 个字段已自动填充" },
+          { label: "② 导出配置 JSON", style: "secondary", log: "[GenUI -> Web Bridge] 调用 web.download_file('display_draft.json') -> 浏览器开始下载" }
+        ]
+      }
+    };
+
+    const SCENARIOS = {
+      pda: [
+        {
+          actor: "ui",
+          title: "1. 端侧握手与发起任务",
+          tag: "PDA WebView -> 云端运行时",
+          desc: "PDA 员工在统一 HTML 界面输入（或语音说）“盘点 A3 货架”。请求携带员工身份及本次任务声明的端侧工具清单 client_tools[]（pda.scan_barcode, pda.print_label）。",
+          payload: "POST /v1/tasks { prompt: '盘点 A3 货架', client_tools: ['pda.scan_barcode', 'pda.print_label'] }"
+        },
+        {
+          actor: "brain",
+          title: "2. 云端大脑 ReAct 规划 + 安全安检",
+          tag: "HarnessRunner + SandboxHook",
+          desc: "云端运行时先做权限与预算检查，再把任务 + 端侧/云端合并后的工具列表发给模型合规网关（待建）。模型决定第一步需要调用端侧扫码。",
+          payload: "LLM Decision -> tool_call: pda.scan_barcode(reason='读取A3货架箱码')"
+        },
+        {
+          actor: "bridge",
+          title: "3. 云端挂起任务，下发端侧工具指令",
+          tag: "SSE Push -> PDA 原生硬件桥",
+          desc: "底座识别出 pda.scan_barcode 是「端侧工具」，于是写入待回传调用记录与 checkpoint，任务状态置为 input_required，通过 SSE 推送指令给 PDA 原生层唤起激光扫码头。",
+          payload: "SSE event: input_required { call_id: 'c_01', kind: 'client', tool: 'pda.scan_barcode' } -> 激光扫描成功: SKU-2026-8841"
+        },
+        {
+          actor: "erp",
+          title: "4. 结果回传云端，大脑调内网 WMS 查账",
+          tag: "云端运行时 -> 内网 WMS MCP",
+          desc: "PDA 把扫码结果 POST /v1/tasks/{id}/inputs 回传，任意副本 resume 续跑。云端大脑拿着条码和员工权限，在公司内网直接调用 WMS 仓储 MCP 查出账面库存 24 件，对比实盘 22 件发现盘亏。",
+          payload: "MCP call: wms__query_stock(sku='SKU-2026-8841', shelf='A3') => { book_qty: 24 }"
+        },
+        {
+          actor: "ui",
+          title: "5. 云端下发「生成式 UI 确认卡片」",
+          tag: "GenUI Schema -> PDA HTML 渲染",
+          desc: "库存过账属于 write_high，不能端上确认直接入库。大脑先建盘亏草稿单（write_draft），再下发白名单组件「盘点差异卡片」请员工核对数量，PDA 用原生组件渲染。",
+          payload: "SSE event: genui_render { template: 'confirm_card', data: { diff: -2 }, actions: ['confirm_count'] }"
+        },
+        {
+          actor: "bridge",
+          title: "6. 员工核对后提交 OA 审批，端云协同收尾并脱敏审计",
+          tag: "OA 审批 + 蓝牙打印 + audit.jsonl",
+          desc: "员工点击“数量无误”只作为用户输入回传；云端把草稿单推 OA 审批并挂起，审批通过后由 WMS MCP 校验审批凭证再过账，并下发带 call_id 的 pda.print_label 打印标签；全链路脱敏写入 audit.jsonl。",
+          payload: "OA 审批通过 -> WMS 过账(idempotency_key) & pda.print_label(call_id='c_02') OK -> AuditLogger 落盘 trace_id=tr_89a1"
+        }
+      ],
+      electron: [
+        {
+          actor: "ui",
+          title: "1. 桌面端发起任务并申报授权工具",
+          tag: "Electron HTML -> 云端运行时",
+          desc: "运营同事在 Electron 界面提出“汇总桌面销售表并对比 TAPD 活动”。Electron 上报已授权的本地工具（仅限用户选定的工作目录，拒绝越权路径）。",
+          payload: "POST /v1/tasks { prompt: '汇总销售表对比TAPD活动', client_tools: ['fs.pick_and_read', 'fs.write_authorized'] }"
+        },
+        {
+          actor: "bridge",
+          title: "2. 云端下发读取指令，Electron 本地沙箱读表",
+          tag: "SSE Push -> Electron IPC",
+          desc: "云端大脑规划先读本地 Excel，下发 client_tool_call。Electron Preload 校验路径在用户授权目录内，解析表格关键指标并回传云端（保护原文件不乱传）。",
+          payload: "IPC: fs.pick_and_read('sales_202603.xlsx') -> 回传结构化汇总 JSON (18 KB)"
+        },
+        {
+          actor: "erp",
+          title: "3. 云端运行时内网联查 TAPD 活动数据",
+          tag: "云端运行时 -> TAPD MCP",
+          desc: "云端运行时用当前员工的登录身份透传调用企业内网 TAPD MCP，拉取 3 月促销活动排期与目标值，客户端全程不接触 TAPD 密钥。",
+          payload: "MCP call: tapd__get_stories_or_tasks(workspace='marketing', tag='3月大促')"
+        },
+        {
+          actor: "ui",
+          title: "4. 云端生成交互式分析看板（生成式 UI）",
+          tag: "GenUI -> Electron WebView",
+          desc: "大脑完成归因分析后，直接推送包含图表与数据表格的生成式 UI 卡片，并附带“写入本地汇总表”的人机确认按钮（防模型擅自覆盖本地文件）。",
+          payload: "SSE event: genui_render { type: 'report_dashboard', chart: [...], confirm_action: 'write_excel' }"
+        },
+        {
+          actor: "brain",
+          title: "5. 员工点击批准写入，云端审计闭环",
+          tag: "人工审批通过 -> 本地落盘 + 云端审计",
+          desc: "员工核对图表无误后点“确认写入”，云端放行 fs.write_authorized 指令完成落盘，同时云端记录本次任务的 Token 消耗、耗时与完整轨迹供评测优化。",
+          payload: "Task status: completed | tokens: 4,210 | cost: $0.012 | audit: saved"
+        }
+      ]
+    };
+
+    // ==================== STATE ====================
+    let currentTab = "arch";
+    let selectedArchDevice = "pda";
+    let selectedSandboxDevice = "pda";
+    let currentScenario = "pda";
+    let currentStep = 0;
+    let playTimer = null;
+    let scaleMode = "decentralized";
+    let simState = "normal";
+    let activeLever = "stateless";
+    let activeLedger = "ontology";
+
+    // ==================== TAB SWITCHING ====================
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentTab = btn.dataset.tab;
+        stopAutoPlay();
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.toggle("tab-active", b.dataset.tab === currentTab);
+          b.classList.toggle("tab-idle", b.dataset.tab !== currentTab);
+        });
+        ["arch", "devices", "flow", "scale", "data"].forEach((id) => {
+          document.getElementById(`panel-${id}`).classList.toggle("hidden", id !== currentTab);
+        });
+      });
+    });
+
+    // ==================== TAB 1 RENDER ====================
+    function renderArchDevices() {
+      const grid = document.getElementById("arch-device-grid");
+      grid.innerHTML = Object.values(DEVICES).map((d) => {
+        const active = d.id === selectedArchDevice;
+        return `
+          <button data-arch-dev="${d.id}" class="node-card ${active ? "node-active" : ""} rounded-xl p-3 text-left space-y-1.5 cursor-pointer w-full">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">${d.name}</span>
+              ${active ? '<span class="pill-info text-xs px-1.5 py-0.5 rounded">已选</span>' : ""}
+            </div>
+            <div class="text-xs text-[var(--primary)] font-medium">${d.runtime}</div>
+            <div class="text-xs text-[var(--muted-foreground)] line-clamp-2">${d.summary}</div>
+          </button>
+        `;
+      }).join("");
+
+      grid.querySelectorAll("[data-arch-dev]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedArchDevice = btn.dataset.archDev;
+          renderArchDevices();
+        });
+      });
+
+      const d = DEVICES[selectedArchDevice];
+      const toolsText = d.handshake.client_tools.map((t) => `${t.name}（${t.desc}）`).join("  |  ");
+      document.getElementById("arch-device-detail").innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-semibold text-[var(--foreground)]">当前查看：${d.name} 端侧职责拆解</span>
+          <span class="text-[var(--muted-foreground)]">容器：${d.runtime}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+          <div><span class="text-[var(--chart-2)] font-semibold">[统一 HTML 交互]</span> <span class="text-[var(--muted-foreground)]">${d.uiLayer}</span></div>
+          <div><span class="text-[var(--success)] font-semibold">[原生工具适配]</span> <span class="text-[var(--muted-foreground)]">${d.nativeLayer}</span></div>
+        </div>
+        <div class="pt-1 border-t border-[var(--card-border)] text-[var(--muted-foreground)]">
+          <span class="text-[var(--primary)] font-semibold">上报工具：</span>${toolsText}
+        </div>
+      `;
+    }
+
+    // ==================== TAB 2 RENDER ====================
+    function renderSandbox() {
+      const selector = document.getElementById("device-selector");
+      selector.innerHTML = Object.values(DEVICES).map((d) => {
+        const active = d.id === selectedSandboxDevice;
+        return `
+          <button data-sb-dev="${d.id}" class="${active ? "tab-active" : "tab-idle"} text-xs font-medium px-3 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer transition">
+            ${d.short}
+          </button>
+        `;
+      }).join("");
+
+      selector.querySelectorAll("[data-sb-dev]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedSandboxDevice = btn.dataset.sbDev;
+          renderSandbox();
+        });
+      });
+
+      const d = DEVICES[selectedSandboxDevice];
+      document.getElementById("dev-title").textContent = d.name;
+      document.getElementById("dev-runtime").textContent = d.runtime;
+      document.getElementById("dev-desc").textContent = d.summary;
+      document.getElementById("dev-ui-layer").textContent = d.uiLayer;
+      document.getElementById("dev-native-layer").textContent = d.nativeLayer;
+      document.getElementById("dev-handshake").textContent = JSON.stringify(d.handshake, null, 2);
+
+      document.getElementById("genui-badge").textContent = d.genuiBadge;
+      document.getElementById("genui-prompt").textContent = d.prompt;
+      document.getElementById("bridge-log").textContent = "等待触发生成式 UI 交互（点击上方按钮模拟端侧桥接）...";
+
+      const fieldsHtml = d.genuiFields.map((f) => `
+        <div class="flex items-start justify-between gap-2 text-xs py-1.5 border-b border-[var(--card-border)] last:border-b-0">
+          <span class="text-[var(--muted-foreground)] shrink-0">${f.label}</span>
+          <span class="text-[var(--foreground)] font-medium text-right">${f.value}</span>
+        </div>
+      `).join("");
+
+      const actionsHtml = d.genuiActions.map((a, idx) => `
+        <button data-genui-act="${idx}" class="${a.style === "primary" ? "tab-active" : "tab-idle"} text-xs font-medium px-3 py-2 rounded-lg border cursor-pointer flex-1 transition">
+          ${a.label}
+        </button>
+      `).join("");
+
+      const card = document.getElementById("genui-card");
+      card.innerHTML = `
+        <div class="text-sm font-semibold text-[var(--foreground)]">${d.genuiTitle}</div>
+        <div>${fieldsHtml}</div>
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">${actionsHtml}</div>
+      `;
+
+      card.querySelectorAll("[data-genui-act]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const action = d.genuiActions[Number(btn.dataset.genuiAct)];
+          document.getElementById("bridge-log").textContent = action.log;
+        });
+      });
+    }
+
+    // ==================== TAB 3 RENDER ====================
+    function renderFlow() {
+      const steps = SCENARIOS[currentScenario];
+      const step = steps[currentStep];
+
+      ["ui", "bridge", "brain", "erp"].forEach((actor) => {
+        const el = document.getElementById(`actor-${actor}`);
+        el.classList.toggle("node-active", actor === step.actor);
+      });
+
+      document.getElementById("flow-current-banner").innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="pill-info text-xs font-semibold px-2 py-0.5 rounded">Step ${currentStep + 1} / ${steps.length}</span>
+            <span class="text-sm font-semibold">${step.title}</span>
+          </div>
+          <span class="pill-accent text-xs px-2.5 py-0.5 rounded-full">${step.tag}</span>
+        </div>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">${step.desc}</p>
+        <div class="code-box rounded-lg px-3 py-2 text-xs font-mono overflow-x-auto">${step.payload}</div>
+      `;
+
+      const list = document.getElementById("flow-steps-list");
+      list.innerHTML = steps.map((s, i) => {
+        const isCurrent = i === currentStep;
+        const isDone = i < currentStep;
+        return `
+          <button data-step-idx="${i}" class="node-card ${isCurrent ? "step-active" : isDone ? "step-done" : ""} rounded-xl p-3 text-left space-y-1 cursor-pointer w-full">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-[var(--foreground)]">${s.title}</span>
+              <span class="text-[var(--muted-foreground)] shrink-0">${isCurrent ? "● 当前" : isDone ? "✓ 完成" : "待执行"}</span>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)] line-clamp-2">${s.desc}</div>
+          </button>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-step-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          stopAutoPlay();
+          currentStep = Number(btn.dataset.stepIdx);
+          renderFlow();
+        });
+      });
+    }
+
+    function stopAutoPlay() {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+        const btn = document.getElementById("btn-play");
+        btn.textContent = "自动演练";
+        btn.classList.remove("tab-active");
+        btn.classList.add("tab-idle");
+      }
+    }
+
+    document.getElementById("scenario-select").addEventListener("change", (e) => {
+      stopAutoPlay();
+      currentScenario = e.target.value;
+      currentStep = 0;
+      renderFlow();
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      stopAutoPlay();
+      const steps = SCENARIOS[currentScenario];
+      currentStep = (currentStep - 1 + steps.length) % steps.length;
+      renderFlow();
+    });
+
+    document.getElementById("btn-next").addEventListener("click", () => {
+      stopAutoPlay();
+      const steps = SCENARIOS[currentScenario];
+      currentStep = (currentStep + 1) % steps.length;
+      renderFlow();
+    });
+
+    document.getElementById("btn-play").addEventListener("click", () => {
+      if (playTimer) {
+        stopAutoPlay();
+        return;
+      }
+      const btn = document.getElementById("btn-play");
+      btn.textContent = "停止演练";
+      btn.classList.remove("tab-idle");
+      btn.classList.add("tab-active");
+      playTimer = setInterval(() => {
+        const steps = SCENARIOS[currentScenario];
+        currentStep = (currentStep + 1) % steps.length;
+        renderFlow();
+      }, 2400);
+    });
+
+    // ==================== TAB 4: SCALE & PERFORMANCE ====================
+    const LEVERS = {
+      stateless: {
+        title: "手段 1：底座引擎彻底「无状态化」（状态外置 TaskStore：SQLite / PG）",
+        badge: "解决：长连接占坑 & 无法水平扩容",
+        pain: "mini-agent 当前现状：TaskManager 把任务状态和上下文全放在单机内存字典里（_entries）。一旦进程重启任务全丢，且多台机器之间无法互相接管任务。",
+        solution: "演进方案：将对话上下文、ReAct 步骤检查点与挂起态外置到 TaskStore（单副本 SQLite、多副本 Postgres，不引入 Redis，见 ADR-0002）。PDA 等员工扫码或等审批的 10~60 秒期间，服务端彻底释放内存与协程；回传请求落到任意一台机器都能读回 checkpoint 接着跑（恢复耗时待实测）。",
+        steps: [
+          { label: "① PDA 发起盘点 -> 命中 Pod #1", detail: "Pod #1 规划需扫码，把 checkpoint 与待回传调用记录写入 TaskStore，随后释放当前请求连接（0 内存滞留）。" },
+          { label: "② 员工现场找货扫码耗时 15 秒", detail: "期间哪怕流量暴涨，K8s 自由扩缩 Pod 数量，挂起中的任务完全不受影响。" },
+          { label: "③ 扫码结果回传 -> 负载均衡命中 Pod #3", detail: "Pod #3 从 Postgres 读回 checkpoint、按 call_id 幂等续跑，无缝继续调 WMS MCP 与生成 UI 卡片。" }
+        ],
+        snippet: `// 挂起与任意节点接力（伪代码）
+await taskStore.savePendingCall({ taskId, callId: "c_01", kind: "client", tool: "pda.scan_barcode", deadline });
+await taskStore.saveCheckpoint(taskId, { status: "input_required", messages, budgetUsed });
+sse.push(taskId, { event: "input_required", call_id: "c_01", kind: "client", tool: "pda.scan_barcode" });
+// 15 秒后 POST /v1/tasks/{id}/inputs 打到任意 Pod（按 call_id 幂等）：
+await taskStore.completePendingCall(taskId, "c_01", result);
+await runner.resume(taskId);`
+      },
+      oss: {
+        title: "手段 2：大文件走「旁路直传」（绝不穿 Agent 底座）",
+        badge: "解决：巡店大图 / 大表格打爆内存与带宽",
+        pain: "常见踩坑：把 5MB 巡店原图（Base64 膨胀到 ~7MB）或 50MB 桌面 Excel 直接塞进 Agent 对话请求体里，高并发时底座内存和内网带宽瞬间 OOM。",
+        solution: "演进方案：端侧（Android / Electron / Web）先向公司对象存储（OSS / COS）直传文件，拿到一个几百字节的短期签名 URL，再把 URL 传给 Agent 底座。底座全程只处理轻文本与链接，图片直喂多模态模型或专用解析服务。",
+        steps: [
+          { label: "❌ 错误路径（穿堂而过）", detail: "Android 5MB 照片 -> Base64 编码 -> 穿底座内存解析 -> 再转发模型（内存放大 3~4 倍）。" },
+          { label: "✅ 正确路径（旁路直传）", detail: "Android 直传 OSS -> 获取临时 URL（~180 字节）-> 仅传 URL 给 Agent 底座 -> 底座带 URL 调视觉模型。" },
+          { label: "🔒 安全加分项", detail: "OSS 签名 URL 设置 5 分钟过期 + 仅限内网回源，既省带宽又防敏感门店照片外泄。" }
+        ],
+        snippet: `// 端侧工具回传给底座的载荷永远只有几百字节
+{
+  "tool": "mobile.take_photo",
+  "result": {
+    "oss_url": "https://oss.internal/patrol/20261201/a9f3.jpg?sig=...&exp=300",
+    "size_bytes": 4821900,
+    "sha256": "9f86d08..."
+  }
+}`
+      },
+      edge_ui: {
+        title: "手段 3：端侧轻交互就地闭环（不为小事绕远路）",
+        badge: "解决：无效往返请求 & 降低延迟",
+        pain: "常见踩坑：用户在生成式 UI 卡片里改个数量、切个排序、校验个必填项，都要发一次请求回云端让大模型重新生成整段回复，既慢又白烧 Token。",
+        solution: "演进方案：把「UI 交互状态」和「AI 推理决策」切开。生成式 UI 卡片本身是运行在端侧 HTML 里的活组件：筛选、分页、表单校验、联动计算全在本地闭环，只有点击最终「确认提交 / 重新分析」才请求云端。",
+        steps: [
+          { label: "端侧本地闭环（不走网络，0 Token）", detail: "表格筛选、数字增减、必填项校验、字段格式检查、切换图表视图全部在 HTML 内完成。" },
+          { label: "端侧直连硬件（不绕云端）", detail: "比如 PDA 扫码连扫 10 件货，端侧先汇总清单并本地去重，扫完点“完成”再一次性回传云端对账。" },
+          { label: "云端专注高价值推理", detail: "只把真正的“业务决策、跨系统查询、写库审批、生成新卡片”交给云端大脑，减少云端调用量（降幅待实测）。" }
+        ],
+        snippet: `// 端侧 HTML 卡片：本地收集 10 次扫码并校验后，一次性提交云端
+const batch = await pdaBridge.scanBatchUntilDone(); // 端侧就地闭环
+if (validateLocalForm(batch)) {
+  await agentClient.submitToolResult(callId, { items: batch }); // 仅 1 次网络往返
+}`
+      }
+    };
+
+    function renderScale() {
+      document.querySelectorAll(".scale-mode-btn").forEach((b) => {
+        b.classList.toggle("tab-active", b.dataset.scaleMode === scaleMode);
+        b.classList.toggle("tab-idle", b.dataset.scaleMode !== scaleMode);
+      });
+      document.querySelectorAll(".sim-btn").forEach((b) => {
+        b.classList.toggle("tab-active", b.dataset.sim === simState);
+        b.classList.toggle("tab-idle", b.dataset.sim !== simState);
+      });
+
+      const topo = document.getElementById("scale-topology");
+      const badge = document.getElementById("sim-verdict-badge");
+      const exp = document.getElementById("sim-explanation");
+
+      if (scaleMode === "monolith") {
+        const isSpike = simState === "spike";
+        const isDown = simState === "ctrl_down";
+        const centerBad = isSpike || isDown;
+        badge.className = `${centerBad ? "pill-danger" : "pill-plan"} px-2.5 py-1 rounded-md font-medium`;
+        badge.textContent = isSpike
+          ? "⚠️ 全公司业务连坐瘫痪！"
+          : isDown
+            ? "⚠️ 中心单点故障：全部不可用"
+            : "⚠️ 隐患态：所有业务共用单点集群";
+
+        topo.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div class="node-card ${centerBad ? "card-danger" : ""} rounded-xl p-3 space-y-1">
+              <div class="flex items-center justify-between"><span class="font-semibold">仓储 PDA 业务</span><span class="${centerBad ? "pill-danger" : "pill-ready"} px-1.5 py-0.5 rounded">${centerBad ? "超时不可用" : "正常"}</span></div>
+              <p class="text-[var(--muted-foreground)]">${centerBad ? "连带受阻：请求排在中心队列里全部 504 超时，仓库停工。" : "所有盘点请求全部发往共享中心底座。"}</p>
+            </div>
+            <div class="node-card ${centerBad ? "card-danger" : ""} rounded-xl p-3 space-y-1">
+              <div class="flex items-center justify-between"><span class="font-semibold">巡店 Android 业务</span><span class="${centerBad ? "pill-danger" : "pill-ready"} px-1.5 py-0.5 rounded">${isSpike ? "流量 10x + 死循环" : isDown ? "不可用" : "正常"}</span></div>
+              <p class="text-[var(--muted-foreground)]">${isSpike ? "大促巡店突发 10 倍流量，把中心共享池连接数和内存彻底吃满！" : isDown ? "中心服务挂掉，巡店打不开。" : "巡店大图与对话全挤进共享中心底座。"}</p>
+            </div>
+            <div class="node-card ${centerBad ? "card-danger" : ""} rounded-xl p-3 space-y-1">
+              <div class="flex items-center justify-between"><span class="font-semibold">研发 TAPD 业务</span><span class="${centerBad ? "pill-danger" : "pill-ready"} px-1.5 py-0.5 rounded">${centerBad ? "连坐崩溃" : "正常"}</span></div>
+              <p class="text-[var(--muted-foreground)]">${centerBad ? "明明自己没流量，却因为共用中心服务被迫跟着瘫痪。" : "研发助手也走同一套中心底座集群。"}</p>
+            </div>
+          </div>
+
+          <div class="flex justify-center"><div class="flow-arrow-v h-4"></div></div>
+
+          <div class="node-card ${centerBad ? "card-danger" : "card-warn"} rounded-xl p-4 text-center space-y-1.5">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <span class="text-sm font-semibold">大一统共享中心 AI 底座服务（单集群扛全公司流量）</span>
+              <span class="${centerBad ? "pill-danger" : "pill-plan"} text-xs px-2 py-0.5 rounded">${isSpike ? "OOM / SSE 连接池打满 / 503" : isDown ? "服务宕机" : "单点瓶颈风险"}</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              所有业务 Agent 逻辑、长连接、大文件、配置、审计全部揉在一个中心服务里 —— 爆炸半径 = 100% 全公司。
+            </p>
+          </div>
+        `;
+
+        exp.innerHTML = isSpike
+          ? `<strong class="text-[var(--error)]">反例结果：</strong>巡店业务突发 10 倍流量并触发死循环，直接把共享底座打崩，导致毫无关系的<strong>仓储 PDA</strong> 和<strong>研发 TAPD</strong> 跟着全面瘫痪——这就是为什么企业平台绝不能做成大一统中心单体服务。`
+          : isDown
+            ? `<strong class="text-[var(--error)]">反例结果：</strong>中心服务一旦故障或发版失误，全公司所有端侧业务同时断服，风险不可接受。`
+            : `<strong class="text-[var(--warning)]">架构隐患：</strong>表面看全公司只有一套服务很好管，但实际上所有业务流量、长连接和故障全部耦合在一个单点上。点击上方「模拟：巡店大促流量 10x」查看后果。`;
+        return;
+      }
+
+      // Decentralized Mode (Recommended)
+      const isSpike = simState === "spike";
+      const isDown = simState === "ctrl_down";
+      badge.className = `${isDown ? "pill-plan" : "pill-ready"} px-2.5 py-1 rounded-md font-medium`;
+      badge.textContent = isSpike
+        ? "✅ 故障隔离 + 巡店自动弹扩，其他业务 0 影响"
+        : isDown
+          ? "✅ 业务零中断：凭本地缓存照常服务"
+          : "✅ 健康：管控集中 · 算力分散 · 故障隔离";
+
+      topo.innerHTML = `
+        <!-- Control Plane (Bypass) -->
+        <div class="node-card ${isDown ? "card-danger" : ""} rounded-xl p-3.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="${isDown ? "pill-danger" : "pill-info"} font-semibold px-2 py-0.5 rounded">轻控制面（旁路 · 不扛对话主流量）</span>
+              <span class="font-semibold">配置与策略中心  |  异步审计日志管道（Kafka/SLS）  |  离线 Eval 评测台</span>
+            </div>
+            <span class="${isDown ? "pill-danger" : "pill-ready"} px-2 py-0.5 rounded">${isDown ? "模拟宕机（仅延迟收日志）" : "低频拉取 + 异步上报"}</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            ${isDown
+              ? "即使控制面临时宕机：各业务实例继续使用本地缓存的安全规则和预算策略，审计日志暂存本地队列，业务对话按设计不中断（待故障演练验证）。"
+              : "各业务实例启动/定时拉取规则缓存到本地；审计轨迹异步写队列，绝不拦在用户对话主链路上。"}
+          </p>
+        </div>
+
+        <div class="text-center text-xs text-[var(--muted-foreground)]">⇣ 虚线旁路：启动拉取配置 / 异步上报审计（主流量不经过控制面） ⇣</div>
+
+        <!-- Decentralized Data Plane -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="node-card card-ok rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-semibold text-sm">仓储 PDA 独立集群</span>
+              <span class="pill-ready px-2 py-0.5 rounded">稳定 · 4 Pods</span>
+            </div>
+            <div class="text-[var(--primary)] font-medium">交付形态：标准 Docker 镜像 + config.yaml</div>
+            <p class="text-[var(--muted-foreground)]">只承接仓库盘点流量，直连内网 WMS MCP。${isSpike ? "巡店大促与它物理隔离，互不抢资源。" : "资源独享，稳定性最高。"}</p>
+          </div>
+
+          <div class="node-card ${isSpike ? "card-warn" : "card-ok"} rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-semibold text-sm">巡店 Android 独立集群</span>
+              <span class="${isSpike ? "pill-plan" : "pill-ready"} px-2 py-0.5 rounded">${isSpike ? "自动弹扩：2 → 20 Pods" : "正常 · 4 Pods"}</span>
+            </div>
+            <div class="text-[var(--primary)] font-medium">交付形态：标准 Docker 镜像 + 巡店插件</div>
+            <p class="text-[var(--muted-foreground)]">${isSpike
+              ? "无状态引擎触发 K8s 自动扩容到 20 个副本扛住 10 倍流量，同时底座 Guardrails 熔断死循环，绝不波及其他业务！"
+              : "大促时可独立按需弹性扩容，用完自动缩容省成本。"}</p>
+          </div>
+
+          <div class="node-card card-ok rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-semibold text-sm">研发 TAPD 独立集群</span>
+              <span class="pill-ready px-2 py-0.5 rounded">稳定 · 2 Pods</span>
+            </div>
+            <div class="text-[var(--primary)] font-medium">交付形态：Python SDK (pip install)</div>
+            <p class="text-[var(--muted-foreground)]">Python 团队直接引入底座 SDK 嵌入自研逻辑，独立发版，${isSpike ? "完全不受门店流量高峰影响。" : "灵活定制且自带统一安全审计。"}</p>
+          </div>
+        </div>
+
+        <div class="node-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span><strong class="text-[var(--foreground)]">模型合规网关（待建，选型未决：Envoy AI Gateway / 自研加固代理）：</strong>管模型进出（ADR-0004）：按地区与数据密级选端点 + 模型白名单、外发前可还原脱敏、输入侧注入检测（只告警不放行）、输出侧违禁词按顾客/员工分档并流式分段放行；另含 Key 托管、部门限流、主备降级与 Token 计量。SSE、UI 数据、日志等不经网关的出口由运行时检查与脱敏。容量与分段延迟待压测。</span>
+          <span class="pill-info px-2 py-0.5 rounded shrink-0">密钥统一收口</span>
+        </div>
+      `;
+
+      exp.innerHTML = isSpike
+        ? `<strong class="text-[var(--success)]">推荐方案结果：</strong>① 巡店集群因为是<strong>无状态独立部署</strong>，直接自动从 2 台弹扩到 20 台扛住洪峰，且底座内置死循环熔断拦截异常；② <strong>仓储 PDA 和研发 TAPD 完全物理隔离</strong>，零受牵连！`
+        : isDown
+          ? `<strong class="text-[var(--success)]">推荐方案结果：</strong>因为控制面在旁路、不在请求主链路上，即使控制面宕机维护，各业务 Agent 依然靠本地缓存策略正常运行，日志待恢复后自动补传——<strong>真正的高可用</strong>。`
+          : `<strong class="text-[var(--primary)]">一句话总结：</strong>底座只统一标准（协议、SDK/标准镜像、安全审计与评测），绝不垄断流量；每个业务线用底座镜像或 SDK 独立起集群，做到「管控集中、算力分散、故障隔离」。`;
+    }
+
+    function renderLever() {
+      document.querySelectorAll(".lever-btn").forEach((b) => {
+        b.classList.toggle("tab-active", b.dataset.lever === activeLever);
+        b.classList.toggle("tab-idle", b.dataset.lever !== activeLever);
+      });
+
+      const item = LEVERS[activeLever];
+      const stepsHtml = item.steps.map((s) => `
+        <div class="rounded-lg p-3 bg-[var(--card)] border border-[var(--card-border)] space-y-1">
+          <div class="text-xs font-semibold text-[var(--foreground)]">${s.label}</div>
+          <div class="text-xs text-[var(--muted-foreground)] leading-relaxed">${s.detail}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("lever-detail").innerHTML = `
+        <div class="lg:col-span-7 node-card rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-[var(--foreground)]">${item.title}</span>
+            <span class="pill-accent text-xs px-2.5 py-0.5 rounded-full">${item.badge}</span>
+          </div>
+          <div class="rounded-lg p-3 card-warn border text-xs space-y-1">
+            <div class="font-semibold text-[var(--warning)]">踩坑现状</div>
+            <div class="text-[var(--muted-foreground)] leading-relaxed">${item.pain}</div>
+          </div>
+          <div class="rounded-lg p-3 card-ok border text-xs space-y-1">
+            <div class="font-semibold text-[var(--success)]">根治做法</div>
+            <div class="text-[var(--muted-foreground)] leading-relaxed">${item.solution}</div>
+          </div>
+          <div class="space-y-2">${stepsHtml}</div>
+        </div>
+
+        <div class="lg:col-span-5 node-card rounded-xl p-4 flex flex-col justify-between space-y-3">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-[var(--primary)]">核心工程落地示意</span>
+              <span class="text-[var(--muted-foreground)] font-mono">Pattern</span>
+            </div>
+            <pre class="code-box rounded-lg p-3 text-xs font-mono overflow-x-auto leading-relaxed m-0">${item.snippet}</pre>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] pt-2 border-t border-[var(--card-border)]">
+            💡 这 3 个手段叠加「独立集群部署」，能让 Python 编写的底座运行时在企业级高并发场景下同样游刃有余，无需过早引入重型重构。
+          </div>
+        </div>
+      `;
+    }
+
+    document.querySelectorAll(".scale-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        scaleMode = btn.dataset.scaleMode;
+        renderScale();
+      });
+    });
+
+    document.querySelectorAll(".sim-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        simState = btn.dataset.sim;
+        renderScale();
+      });
+    });
+
+    document.querySelectorAll(".lever-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeLever = btn.dataset.lever;
+        renderLever();
+      });
+    });
+
+    // ==================== TAB 5: DATA & KNOWLEDGE LAYER ====================
+    const LEDGERS = {
+      bizdb: {
+        title: "账本 1：业务数据库（企业交易与主数据的唯一真源）",
+        badge: "严禁裸连 · 仅走 MCP / API",
+        role: "存公司每天真实发生的订单、实时库存、商品主数据、TAPD 需求单、员工组织架构等核心生产数据。",
+        redline: "绝对禁止把业务库账号直接交给 Agent 让它自由生成 SQL 读写！写错一条 UPDATE/DELETE 或全表 JOIN 就能直接拖垮生产库，且绕过了业务系统的行级权限校验。",
+        evolution: "落地做法：所有实时读写统一封装成业务 MCP（如 wms__query_stock、tapd__create_story）或只读数仓视图，每次调用自动透传当前员工 SSO 身份校验权限。",
+        codeTitle: "受控业务 MCP 封装示例（不裸露数据库）",
+        snippet: `// 业务侧封装的受控 MCP 工具（底座只调它，绝不直连 DB）
+tool: wms__submit_inventory_diff
+auth: passthrough(employee_sso_token) // 校验该员工是否有 A3 仓权限
+guardrails:
+  - if abs(diff) > 10: require_human_approval("店长审批")
+  - audit_log: write_to_audit_jsonl(redacted=true)
+implementation:
+  -> 调用内部 WMS 事务服务 API（带幂等键，防模型重复提交）`
+      },
+      ontology: {
+        title: "账本 2：业务本体层（Ontology，远期 — V1 不建，指标口径先以数仓语义层为准）",
+        badge: "消除跨系统幻觉的核心",
+        role: "把散落在 ERP、WMS、门店系统、TAPD 里的几十张表，翻译成 AI 一看就懂的「业务对象（Object）+ 血缘关系（Link）+ 指标口径 + 允许动作（Action）」。",
+        redline: "千万别一上来就采购重型图数据库搞半年“大而全建模”！业务还没跑起来就被建模拖死。",
+        evolution: "两阶段务实演进：V1 先用轻量 YAML/JSON 声明公司核心 10~20 个业务对象与指标口径；V2 等跨 4~5 个系统多跳推理成为高频刚需，再平滑升级到专业图谱/本体引擎。",
+        codeTitle: "V1 轻量业务本体定义样例（YAML 即可快速启动）",
+        snippet: `# ontology/retail_store.yaml (AI 通用底座的“公司业务词典”)
+object: SKU_Inventory
+aliases: ["商品库存", "单品存货", "货架库存"]
+relations:
+  - belongs_to: Store (via store_id)
+  - located_at: Shelf (via shelf_code)
+  - supplied_by: Supplier (via supplier_id)
+metrics:
+  sell_through_rate: "近7天销量 / (期初库存 + 调入量)" # 统一口径防幻觉
+allowed_actions:
+  - query: wms__query_stock
+  - report_loss: wms__submit_inventory_diff (盘亏>5件需审批)`
+      },
+      wiki: {
+        title: "账本 3：知识库 & LLM Wiki（V1 源文档检索，Wiki 远期）",
+        badge: "解决传统 RAG 碎片化与冲突",
+        role: "存放公司 SOP、陈列手册、客服话术、历史大促复盘与排障经验。V1 先做源文档检索、ACL 与原文链接；LLM Wiki 主动维护知识质量属于远期，待 V1 检索质量不够时再建。",
+        redline: "必须带部门/角色权限隔离（ACL）与来源溯源！绝不能让普通员工问出高管机密，也不能把 3 年前已废止的旧规范当现行制度输出。",
+        evolution: "运行机制：企微文档/PDF/历史工单进入源文档库 -> 整理 Agent 定时提炼、合并新旧冲突、打双向链接生成干净的 Markdown Wiki 词条 -> 业务负责人抽检确认 -> 供全公司 Agent 混合检索。",
+        codeTitle: "LLM Wiki 词条样例（带版本、权限 ACL 与原文溯源）",
+        snippet: `---
+wiki_id: sop-store-display-2026
+title: 2026 春夏主推款中岛陈列标准
+status: active (已替代 2024 旧版)
+acl_roles: ["store_staff", "patrol_inspector", "ops_manager"]
+sources:
+  - wecom_doc://doc_99218 (视觉部 2026-03 通知)
+  - ticket://INC-4421 (华东区巡店高频踩坑复盘)
+---
+## 核心核验规则（供巡店 Agent 直接引用）
+1. 主推款必须齐码展示（S/M/L 缺一不可）；
+2. 价签须居中平放，歪斜超 15° 记为待整改项 -> 关联动作 [[创建整改工单]]。`
+      },
+      memory: {
+        title: "账本 4：底座运行时记忆与状态库（Agent 自己的账本）",
+        badge: "按业务集群独立隔离",
+        role: "专门承载 Agent 自身运行所需的数据，和公司业务数据库彻底物理隔离，包含短期任务状态、长期用户记忆和脱敏审计轨迹三类。",
+        redline: "绝不把运行时状态硬塞进单机内存（mini-agent 现状仅适合单机原型），也绝不把审计日志放进 Agent 自己可修改的工作区里。",
+        evolution: "三层拆分：① TaskStore（SQLite/PG）存挂起/恢复态与当前会话（多副本用 PG 支持水平扩缩容）；② 业务独立 DB 存跨会话长期记忆与用户偏好；③ 旁路日志管道收集脱敏后的 audit.jsonl 与 Eval 离线回放磁带。",
+        codeTitle: "运行时状态与记忆三层存储分工",
+        snippet: `1. 挂起态 (TaskStore: SQLite/PG, 见 docs/07)
+   pending_calls(task_id, call_id, kind, deadline, status)
+   task_checkpoints(task_id, messages, budget_used, exec_seconds)
+
+2. 长期用户记忆 (PostgreSQL / 业务独立库, 按 user_id 隔离)
+   { user_id: "emp_1024", prefs: ["巡店报告优先按缺码排序", "默认门店:万象城"] }
+
+3. 脱敏审计与评测库 (只追加写入, 独立于 workspace/)
+   audit.jsonl -> 记录每次模型调用、工具执行、沙箱拦截与成本核算`
+      }
+    };
+
+    function renderLedger() {
+      document.querySelectorAll(".ledger-btn").forEach((b) => {
+        b.classList.toggle("tab-active", b.dataset.ledger === activeLedger);
+        b.classList.toggle("tab-idle", b.dataset.ledger !== activeLedger);
+      });
+
+      const l = LEDGERS[activeLedger];
+      document.getElementById("ledger-detail").innerHTML = `
+        <div class="lg:col-span-6 node-card rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-[var(--foreground)]">${l.title}</span>
+            <span class="pill-info text-xs px-2.5 py-0.5 rounded-full">${l.badge}</span>
+          </div>
+          <div class="rounded-lg p-3 bg-[var(--card)] border border-[var(--card-border)] text-xs space-y-1">
+            <div class="font-semibold text-[var(--foreground)]">定位与职责</div>
+            <div class="text-[var(--muted-foreground)] leading-relaxed">${l.role}</div>
+          </div>
+          <div class="rounded-lg p-3 card-danger border text-xs space-y-1">
+            <div class="font-semibold text-[var(--error)]">绝对红线 / 常见大坑</div>
+            <div class="text-[var(--muted-foreground)] leading-relaxed">${l.redline}</div>
+          </div>
+          <div class="rounded-lg p-3 card-ok border text-xs space-y-1">
+            <div class="font-semibold text-[var(--success)]">务实落地路线</div>
+            <div class="text-[var(--muted-foreground)] leading-relaxed">${l.evolution}</div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 node-card rounded-xl p-4 flex flex-col justify-between space-y-3">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-[var(--primary)]">${l.codeTitle}</span>
+              <span class="text-[var(--muted-foreground)] font-mono">Reference</span>
+            </div>
+            <pre class="code-box rounded-lg p-3 text-xs font-mono overflow-x-auto leading-relaxed m-0">${l.snippet}</pre>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] pt-2 border-t border-[var(--card-border)]">
+            💡 提示：点击上方拓扑图中的任意数据卡片（①/②/③/④），也可以直接切换查看对应账本的落地样例。
+          </div>
+        </div>
+      `;
+    }
+
+    document.querySelectorAll(".ledger-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeLedger = btn.dataset.ledger;
+        renderLedger();
+      });
+    });
+
+    document.querySelectorAll("[data-quick-ledger]").forEach((el) => {
+      el.addEventListener("click", () => {
+        activeLedger = el.dataset.quickLedger;
+        renderLedger();
+        document.getElementById("ledger-detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    });
+
+    // Init
+    renderArchDevices();
+    renderSandbox();
+    renderFlow();
+    renderScale();
+    renderLever();
+    renderLedger();
+  </script>
+</body>
+</html>

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import hmac
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from mini_agent.app import AgentRuntime, build_runtime
@@ -20,6 +22,76 @@ from mini_agent.sandbox.exceptions import SandboxViolationError
 
 _STATIC_INDEX_PATH = Path(__file__).resolve().parent / "static" / "index.html"
 _MAX_PREVIEW_BYTES = 131072  # 128 KiB preview cap to prevent memory blow-up
+
+# Paths served without an API key. Only the static UI shell and the health probe:
+# neither reveals internal structure, and the UI itself asks the operator for a key.
+# /docs, /openapi.json and /redoc are deliberately NOT public (they leak the full
+# internal API surface), and everything under /v1 requires a key.
+_PUBLIC_GET_PATHS = frozenset({"/", "/health"})
+
+# The single endpoint allowed to authenticate via query string (see _candidate_keys).
+# This regex matches /v1/tasks/{task_id}/events exactly, disallowing path traversal
+# or spurious segments. [^/]+ ensures the task_id contains no slashes.
+# 注意：Starlette middleware 阶段 request.url.path 是原始未解码路径，
+# %2F 保持为字面字符串，不会被 [^/]+ 匹配为真实斜杠。
+# 若未来改用 request.path_params 或先解码，必须额外校验 task_id 不含 / 或 ..
+_SSE_EVENTS_PATH_RE = re.compile(r"^/v1/tasks/[^/]+/events$")
+
+_UNAUTHORIZED_DETAIL = "Unauthorized"
+
+
+def _bearer_token(header_value: str | None) -> str | None:
+    """Return the token of an ``Authorization: Bearer <token>`` header, else None."""
+    if not header_value:
+        return None
+    scheme, separator, value = header_value.partition(" ")
+    if not separator or scheme.strip().lower() != "bearer":
+        return None
+    token = value.strip()
+    return token or None
+
+
+def _candidate_keys(request: Request) -> list[str]:
+    """Collect every key the caller presented, in precedence order.
+
+    Order: ``Authorization: Bearer`` -> ``X-API-Key`` -> ``?token=`` (SSE only).
+    All candidates are kept (instead of short-circuiting on the first present one)
+    so that "any presented credential matching" is enough to pass.
+    """
+    candidates: list[str] = []
+
+    bearer = _bearer_token(request.headers.get("authorization"))
+    if bearer is not None:
+        candidates.append(bearer)
+
+    api_key_header = (request.headers.get("x-api-key") or "").strip()
+    if api_key_header:
+        candidates.append(api_key_header)
+
+    # Browser EventSource cannot set request headers, so the SSE endpoint alone
+    # accepts the key as a query parameter. Tradeoff: the key can land in proxy
+    # access logs / browser history / Referer chains. It is scoped to one path and
+    # one method to keep that exposure as small as possible.
+    if request.method == "GET" and _SSE_EVENTS_PATH_RE.match(request.url.path):
+        token = (request.query_params.get("token") or "").strip()
+        if token:
+            candidates.append(token)
+
+    return candidates
+
+
+def _keys_match(candidates: list[str], configured: list[str]) -> bool:
+    """Constant-time comparison of every presented key against every configured key."""
+    if not candidates or not configured:
+        return False
+    matched = False
+    # Compare all pairs without early exit so timing does not reveal which key matched.
+    for candidate in candidates:
+        candidate_bytes = candidate.encode("utf-8")
+        for key in configured:
+            if hmac.compare_digest(candidate_bytes, key.encode("utf-8")):
+                matched = True
+    return matched
 
 
 class CreateTaskRequest(BaseModel):
@@ -78,6 +150,15 @@ def create_app(
         replay_path=replay_path,
         config=config,
     )
+    security = rt.config.security
+    if security.require_auth and not security.api_keys:
+        raise RuntimeError(
+            "Refusing to start: security.require_auth is true but no API key is configured. "
+            "Set the MINI_AGENT_API_KEY environment variable (generate one with "
+            "`openssl rand -hex 32`), or list keys under `security.api_keys` in config.yaml. "
+            "For local development only, you may explicitly set `security.require_auth: false` "
+            "to run without authentication."
+        )
     task_manager = TaskManager(rt)
 
     @asynccontextmanager
@@ -99,6 +180,30 @@ def create_app(
     )
     app.state.runtime = rt
     app.state.task_manager = task_manager
+
+    if security.require_auth:
+        allowed_keys = list(security.api_keys)
+
+        @app.middleware("http")
+        async def require_api_key(request: Request, call_next: Any) -> Any:
+            """单点鉴权：覆盖所有路由（含未来新增），避免逐路由 Depends 漏配。
+
+            公开路径只有 ``GET /``（静态 UI 外壳）与 ``GET /health``（探针）；
+            ``/docs``、``/openapi.json``、``/redoc`` 一律需要 key。
+            失败响应恒为 401 + 固定 ``detail``，不回显收到的 key、不区分哪个 key
+            错误、也不暴露配置了几个 key。
+            """
+            path = request.url.path
+            if request.method == "GET" and path in _PUBLIC_GET_PATHS:
+                return await call_next(request)
+
+            if not _keys_match(_candidate_keys(request), allowed_keys):
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": _UNAUTHORIZED_DETAIL},
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+            return await call_next(request)
 
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     async def index() -> HTMLResponse:
@@ -163,6 +268,37 @@ def create_app(
 
     @app.post("/v1/tasks", response_model=TaskRun)
     async def create_task(req: CreateTaskRequest) -> TaskRun:
+        # system_append is a privileged capability: reject it unless explicitly enabled.
+        # An empty/whitespace-only value is harmless (PromptAssembler ignores it),
+        # so only non-blank payloads count as an attempt to alter the prompt.
+        if (
+            req.system_append is not None
+            and req.system_append.strip()
+            and not rt.config.security.allow_api_system_append
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "system_append is disabled. Set security.allow_api_system_append=true "
+                    "in config.yaml to enable it for trusted callers."
+                ),
+            )
+        # Provider override selects model AND base_url, so it is privileged — but
+        # naming the *default* provider grants nothing (it is what every caller
+        # gets anyway), and the built-in UI always sends it. Only a real switch
+        # to a different provider is gated.
+        selecting_other_provider = (
+            req.provider is not None
+            and req.provider != rt.provider_name
+        )
+        if selecting_other_provider and not rt.config.security.allow_api_provider_override:
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "provider override is disabled. Set security.allow_api_provider_override=true "
+                    "in config.yaml to let callers choose the provider."
+                ),
+            )
         try:
             return await task_manager.submit(
                 prompt=req.prompt,

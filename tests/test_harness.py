@@ -16,6 +16,7 @@ from mini_agent.config import (
     ContextConfig,
     PromptConfig,
     SandboxConfig,
+    SecurityConfig,
 )
 from mini_agent.core.models import (
     LLMResponse,
@@ -57,6 +58,8 @@ def _make_config(
             base_path="prompts/system/base.md",
             safety_path="prompts/system/safety.md",
         ),
+        # 单测关闭 API 鉴权；鉴权本身由 tests/test_auth.py 覆盖。
+        security=SecurityConfig(require_auth=False),
     )
 
 
